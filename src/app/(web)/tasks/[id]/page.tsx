@@ -20,9 +20,11 @@ import type { Task, User } from "@/contracts/types";
 import { deleteTask, getMe, getTask, getUsers, logout, updateTask } from "@/components/api";
 import {
   formatDeadlineVN,
+  getTaskUiMeta,
   getUserUiPref,
   isSafeHttpUrl,
   isTaskOverdue,
+  type TaskUiMeta,
 } from "@/components/profilePrefs";
 import { useTheme } from "@/components/ThemeContext";
 import { Header } from "@/components/Header";
@@ -50,6 +52,7 @@ export default function TaskDetailPage() {
   const [nowMs, setNowMs] = useState(0);
   const [assigneeColor, setAssigneeColor] = useState("#5B5BD6");
   const [assigneeAvatarUrl, setAssigneeAvatarUrl] = useState("");
+  const [taskMeta, setTaskMeta] = useState<TaskUiMeta>({});
 
   const [progressNote, setProgressNote] = useState("");
   const [submissionUrl, setSubmissionUrl] = useState("");
@@ -75,7 +78,8 @@ export default function TaskDetailPage() {
     const prefs = getUserUiPref(task.assignee);
     setAssigneeColor(prefs.avatarColor);
     setAssigneeAvatarUrl(prefs.avatarUrl ?? "");
-  }, [task, avatarTick]);
+    setTaskMeta(getTaskUiMeta(task.id));
+  }, [task, avatarTick, editOpen]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -328,7 +332,7 @@ export default function TaskDetailPage() {
             <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
             Quay lại trang chủ
           </Link>
-          <TaskCodeChip id={task.id} />
+          <TaskCodeChip id={task.id} code={taskMeta.code} />
         </div>
 
         {/* Main Task Overview Card */}
@@ -341,6 +345,11 @@ export default function TaskDetailPage() {
               <h1 className="text-2xl font-medium leading-snug text-ink-primary">
                 {task.title}
               </h1>
+              {taskMeta.description && (
+                <p className="max-w-3xl text-sm leading-relaxed text-ink-secondary">
+                  {taskMeta.description}
+                </p>
+              )}
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">

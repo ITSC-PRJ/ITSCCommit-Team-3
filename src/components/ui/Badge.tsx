@@ -76,14 +76,16 @@ export function RoleBadge({ role }: { role: Role }) {
 
 export function TaskCodeChip({
   id,
+  code,
   className,
 }: {
   id: number;
+  code?: string;
   className?: string;
 }) {
   const { addToast } = useTheme();
   const [copied, setCopied] = useState(false);
-  const label = `#${id}`;
+  const label = code?.trim() ? code.trim().toUpperCase() : `#${id}`;
 
   const handleCopy = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();

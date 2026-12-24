@@ -179,3 +179,56 @@ export function getTaskProgressPercent(status: TaskStatus): number {
       return 0;
   }
 }
+
+export interface TaskUiMeta {
+  code?: string;
+  description?: string;
+}
+
+const TASK_META_KEY = "crowflow_task_meta_v1";
+
+function readAllTaskMeta(): Record<string, TaskUiMeta> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(TASK_META_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, TaskUiMeta>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getTaskUiMeta(taskId: number): TaskUiMeta {
+  const all = readAllTaskMeta();
+  return all[String(taskId)] ?? {};
+}
+
+export function setTaskUiMeta(taskId: number, meta: TaskUiMeta): TaskUiMeta {
+  const next: TaskUiMeta = {
+    code: meta.code?.trim().toUpperCase() || undefined,
+    description: meta.description?.trim() || undefined,
+  };
+  if (typeof window !== "undefined") {
+    try {
+      const all = readAllTaskMeta();
+      all[String(taskId)] = next;
+      window.localStorage.setItem(TASK_META_KEY, JSON.stringify(all));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function generateTaskCode(title: string): string {
+  const words = stripVietnameseTones(title)
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const prefix = words.length > 0 ? words.slice(0, 2).map((w) => w[0]).join("") : "TK";
+  const num = String(Math.floor(10 + Math.random() * 89));
+  return `CF-${prefix}${num}`;
+}

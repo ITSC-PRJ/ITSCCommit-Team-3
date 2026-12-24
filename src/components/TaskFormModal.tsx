@@ -1,28 +1,30 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, Plus, Save, Search } from "lucide-react";
+import { AlertCircle, Check, RefreshCw, Search } from "lucide-react";
 import type { Task, TaskStatus, User } from "@/contracts/types";
 import { cn } from "@/lib/utils";
 import { createTask, updateTask } from "@/components/api";
 import {
+  generateTaskCode,
+  getTaskUiMeta,
   getUserUiPref,
   parseIsoToDateTimeParts,
+  setTaskUiMeta,
   stripVietnameseTones,
   toDateKey,
   toVietnamDeadlineISO,
 } from "@/components/profilePrefs";
 import { useTheme } from "@/components/ThemeContext";
 import { DeadlinePicker } from "@/components/DeadlinePicker";
-import { Avatar, RoleBadge } from "@/components/ui/Badge";
+import { Avatar } from "@/components/ui/Badge";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { Modal } from "@/components/ui/Modal";
 
 const ALL_STATUSES: TaskStatus[] = ["Đã giao", "Đang làm", "Chờ kiểm tra", "Hoàn thành"];
 
-function getTomorrowDateKey(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
+function getDefaultDeadlineDateKey(): string {
+  const d = new Date(Date.now() + 3 * 86400000);
   return toDateKey(d);
 }
 
@@ -47,11 +49,13 @@ export function TaskFormFields({
     () =>
       initialTask
         ? parseIsoToDateTimeParts(initialTask.deadline)
-        : { date: getTomorrowDateKey(), time: "23:59" },
+        : { date: getDefaultDeadlineDateKey(), time: "23:59" },
     [initialTask]
   );
 
   const [title, setTitle] = useState(initialTask?.title ?? "");
+  const [code, setCode] = useState("");
+  const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState(
     initialTask?.assignee ?? users[0]?.username ?? ""
   );
@@ -65,7 +69,10 @@ export function TaskFormFields({
   useEffect(() => {
     if (initialTask) {
       const parts = parseIsoToDateTimeParts(initialTask.deadline);
+      const meta = getTaskUiMeta(initialTask.id);
       setTitle(initialTask.title);
+      setCode(meta.code ?? "");
+      setDescription(meta.description ?? "");
       setAssignee(initialTask.assignee);
       setDate(parts.date);
       setTime(parts.time);
@@ -80,14 +87,17 @@ export function TaskFormFields({
     const q = stripVietnameseTones(memberQuery.trim().toLowerCase());
     if (!q) return users;
     return users.filter((u) => {
+      const pref = getUserUiPref(u.username);
       const hay = stripVietnameseTones(
-        `${u.displayName} ${u.username} ${u.email}`.toLowerCase()
+        `${u.displayName} ${u.username} ${pref.position} ${u.email}`.toLowerCase()
       );
       return hay.includes(q);
     });
   }, [users, memberQuery]);
 
-  const selectedUser = users.find((u) => u.username === assignee);
+  const handleAutoGenerate = () => {
+    setCode(generateTaskCode(title || "Task moi"));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,23 +108,24 @@ export function TaskFormFields({
       setError("Vui lòng nhập tên công việc");
       return;
     }
-    if (!assignee) {
-      setError("Vui lòng chọn người nhận công việc");
+    const finalCode = (code.trim() || generateTaskCode(cleanTitle)).toUpperCase();
+    if (!date) {
+      setError("Vui lòng chọn ngày deadline");
       return;
     }
-    if (!date) {
-      setError("Vui lòng chọn ngày hạn chót");
+    if (!assignee) {
+      setError("Vui lòng chọn thành viên thực hiện");
       return;
     }
 
     const deadlineISO = toVietnamDeadlineISO(date, time);
     const deadlineMs = new Date(deadlineISO).getTime();
     if (Number.isNaN(deadlineMs)) {
-      setError("Hạn chót không hợp lệ");
+      setError("Deadline không hợp lệ");
       return;
     }
     if (mode === "create" && deadlineMs <= Date.now()) {
-      setError("Hạn chót phải nằm trong tương lai (giờ Việt Nam GMT+7)");
+      setError("Deadline phải nằm trong tương lai (giờ Việt Nam GMT+7)");
       return;
     }
     if (
@@ -136,9 +147,10 @@ export function TaskFormFields({
           deadline: deadlineISO,
           status,
         });
+        setTaskUiMeta(updated.id, { code: finalCode, description });
         addToast({
           title: "Đã cập nhật công việc",
-          description: `#${updated.id} — ${updated.title}`,
+          description: `${finalCode} — ${updated.title}`,
           variant: "success",
         });
         onSaved(updated);
@@ -148,9 +160,10 @@ export function TaskFormFields({
           assignee,
           deadline: deadlineISO,
         });
+        setTaskUiMeta(created.id, { code: finalCode, description });
         addToast({
           title: "Đã tạo công việc mới",
-          description: `#${created.id} — ${created.title}`,
+          description: `${finalCode} — ${created.title}`,
           variant: "success",
         });
         onSaved(created);
@@ -183,11 +196,44 @@ export function TaskFormFields({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="vd: Thiết kế poster sự kiện tháng 12"
-          className="input-field h-10 w-full rounded-lg px-3.5 text-sm"
+          placeholder="Thiết kế Landing Page sự kiện 2026"
+          className="input-field h-10 w-full rounded-lg px-3 text-sm"
           disabled={submitting}
           required
         />
+      </div>
+
+      <div>
+        <label
+          htmlFor={mode === "edit" ? "edit-task-code" : "task-code"}
+          className="mb-2 block text-xs font-medium text-ink-secondary"
+        >
+          Mã dự án / công việc <span className="text-[#e5484d]">*</span>
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id={mode === "edit" ? "edit-task-code" : "task-code"}
+            name="code"
+            type="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="CF-WEB02"
+            className="input-field h-10 flex-1 rounded-lg px-3 font-mono text-sm uppercase"
+            disabled={submitting}
+          />
+          <ActionButton
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={handleAutoGenerate}
+            disabled={submitting}
+            className="h-10 shrink-0"
+            title="Gợi ý tự sinh mã"
+          >
+            <RefreshCw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+            Tự sinh
+          </ActionButton>
+        </div>
       </div>
 
       {mode === "edit" && (
@@ -203,7 +249,7 @@ export function TaskFormFields({
             name="status"
             value={status}
             onChange={(e) => setStatus(e.target.value as TaskStatus)}
-            className="input-field h-10 w-full rounded-lg px-3.5 text-sm"
+            className="input-field h-10 w-full rounded-lg px-3 text-sm"
             disabled={submitting}
           >
             {ALL_STATUSES.map((st) => (
@@ -215,20 +261,31 @@ export function TaskFormFields({
         </div>
       )}
 
+      <DeadlinePicker
+        date={date}
+        time={time}
+        onDateChange={setDate}
+        onTimeChange={setTime}
+        disallowPast={mode === "create"}
+      />
+
       <div>
-        <DeadlinePicker
-          date={date}
-          time={time}
-          onDateChange={setDate}
-          onTimeChange={setTime}
-          disallowPast={mode === "create"}
+        <label
+          htmlFor={mode === "edit" ? "edit-task-desc" : "task-desc"}
+          className="mb-2 block text-xs font-medium text-ink-secondary"
+        >
+          Mô tả ngắn gọn
+        </label>
+        <textarea
+          id={mode === "edit" ? "edit-task-desc" : "task-desc"}
+          name="description"
+          rows={2}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Mục tiêu, đầu ra chính hoặc lưu ý cho nhóm"
+          className="input-field w-full resize-none rounded-lg px-3 py-2 text-sm"
+          disabled={submitting}
         />
-        <p className="mt-2 text-xs text-ink-muted">
-          Lưu theo chuẩn GMT+7:{" "}
-          <span className="font-mono tabular-nums text-ink-secondary">
-            {date ? toVietnamDeadlineISO(date, time) : "—"}
-          </span>
-        </p>
       </div>
 
       <div>
@@ -237,17 +294,11 @@ export function TaskFormFields({
             htmlFor={mode === "edit" ? "edit-member-search" : "task-member-search"}
             className="text-xs font-medium text-ink-secondary"
           >
-            Người nhận <span className="text-[#e5484d]">*</span>
+            Thành viên thực hiện <span className="text-[#e5484d]">*</span>
           </label>
-          {selectedUser && (
-            <span className="truncate text-xs text-ink-muted">
-              Đã chọn:{" "}
-              <strong className="font-medium text-ink-primary">
-                {selectedUser.displayName}
-              </strong>{" "}
-              (@{selectedUser.username})
-            </span>
-          )}
+          <span className="font-mono text-xs tabular-nums text-ink-muted">
+            Đã chọn: {assignee ? 1 : 0}
+          </span>
         </div>
 
         {users.length > 0 ? (
@@ -263,28 +314,28 @@ export function TaskFormFields({
                 type="text"
                 value={memberQuery}
                 onChange={(e) => setMemberQuery(e.target.value)}
-                placeholder="Tìm thành viên theo tên hoặc username"
+                placeholder="Tìm thành viên theo tên hoặc chức vụ"
                 className="input-field h-9 w-full rounded-lg pl-9 pr-3 text-sm"
                 disabled={submitting}
               />
             </div>
 
-            <div className="border-hairline bg-raised/50 max-h-48 space-y-1 overflow-y-auto rounded-xl border p-1">
+            <div className="border-hairline bg-raised/50 max-h-44 space-y-1 overflow-y-auto rounded-xl border p-1">
               {filteredUsers.map((user) => {
-                const selected = assignee === user.username;
+                const checked = assignee === user.username;
                 const prefs = getUserUiPref(user.username);
                 return (
                   <button
                     key={user.id}
                     type="button"
                     disabled={submitting}
-                    aria-pressed={selected}
+                    aria-pressed={checked}
                     onClick={() => setAssignee(user.username)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors",
-                      selected
-                        ? "active-step border-accent-token bg-accent-soft"
-                        : "hover:bg-card-solid border-transparent text-ink-secondary"
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors",
+                      checked
+                        ? "active-step"
+                        : "hover:bg-card-solid border border-transparent text-ink-secondary"
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -295,26 +346,23 @@ export function TaskFormFields({
                         size="sm"
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-medium text-ink-primary">
-                            {user.displayName}
-                          </p>
-                          <RoleBadge role={user.role} />
-                        </div>
-                        <p className="truncate font-mono text-xs text-ink-muted">
-                          @{user.username}
+                        <p className="truncate text-sm font-medium text-ink-primary">
+                          {user.displayName}
+                        </p>
+                        <p className="truncate text-xs text-ink-muted">
+                          {prefs.position} · @{user.username}
                         </p>
                       </div>
                     </div>
                     <span
                       className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-                        selected
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                        checked
                           ? "bg-accent-brand border-accent-token text-white dark:text-[#0c0816]"
                           : "border-strong-token bg-card-solid"
                       )}
                     >
-                      {selected && <Check className="h-3 w-3" strokeWidth={2} />}
+                      {checked && <Check className="h-3 w-3" strokeWidth={2} />}
                     </span>
                   </button>
                 );
@@ -334,7 +382,7 @@ export function TaskFormFields({
             value={assignee}
             onChange={(e) => setAssignee(e.target.value)}
             placeholder="Nhập username người nhận"
-            className="input-field h-10 w-full rounded-lg px-3.5 text-sm"
+            className="input-field h-10 w-full rounded-lg px-3 text-sm"
             disabled={submitting}
             required
           />
@@ -344,7 +392,7 @@ export function TaskFormFields({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-[#dc2626]/35 bg-[#dc2626]/10 px-3 py-2.5 text-xs text-[#b91c1c] dark:border-[#e5484d]/40 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
+          className="flex items-start gap-2 rounded-lg border border-[#dc2626]/35 bg-[#dc2626]/10 px-3 py-2 text-xs text-[#b91c1c] dark:border-[#e5484d]/40 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
           <span>{error}</span>
@@ -358,17 +406,13 @@ export function TaskFormFields({
           </ActionButton>
         )}
         <ActionButton type="submit" variant="primary" loading={submitting}>
-          {mode === "edit" ? (
-            <>
-              <Save className="h-4 w-4" strokeWidth={1.5} />
-              {submitting ? "Đang lưu..." : "Lưu"}
-            </>
-          ) : (
-            <>
-              <Plus className="h-4 w-4" strokeWidth={1.5} />
-              {submitting ? "Đang tạo..." : "Tạo task"}
-            </>
-          )}
+          {mode === "edit"
+            ? submitting
+              ? "Đang lưu..."
+              : "Lưu"
+            : submitting
+            ? "Đang tạo..."
+            : "Tạo task"}
         </ActionButton>
       </div>
     </form>
@@ -399,8 +443,8 @@ export function TaskFormModal({
       title={mode === "edit" ? "Chỉnh sửa công việc" : "Tạo công việc mới"}
       description={
         mode === "edit"
-          ? "Cập nhật tên, trạng thái, hạn chót hoặc người nhận công việc"
-          : "Giao việc cho thành viên kèm hạn chót theo múi giờ Việt Nam (GMT+7)"
+          ? "Cập nhật tên, mã công việc, hạn chót hoặc thành viên thực hiện"
+          : "Khởi tạo công việc kèm mã định danh và hạn chót theo giờ Việt Nam"
       }
       size="lg"
     >

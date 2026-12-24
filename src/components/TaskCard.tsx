@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarClock, UserRound } from "lucide-react";
 import type { Task } from "@/contracts/types";
@@ -9,6 +9,7 @@ import {
   formatDeadlineVN,
   getDeadlineUrgency,
   getTaskProgressPercent,
+  getTaskUiMeta,
 } from "@/components/profilePrefs";
 import { OwlCornerPeek } from "@/components/AuthOwlPeek";
 import { TaskCodeChip, TaskStatusBadge } from "@/components/ui/Badge";
@@ -20,6 +21,12 @@ interface TaskCardProps {
 }
 
 export function TaskCard({ task, assigneeDisplayName, nowMs = 0 }: TaskCardProps) {
+  const [taskCode, setTaskCode] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    setTaskCode(getTaskUiMeta(task.id).code);
+  }, [task.id]);
+
   const isCompleted = task.status === "Hoàn thành";
   const urgency =
     nowMs > 0
@@ -53,7 +60,7 @@ export function TaskCard({ task, assigneeDisplayName, nowMs = 0 }: TaskCardProps
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <TaskCodeChip id={task.id} />
+          <TaskCodeChip id={task.id} code={taskCode} />
           <TaskStatusBadge status={task.status} overdue={overdue} />
         </div>
 
