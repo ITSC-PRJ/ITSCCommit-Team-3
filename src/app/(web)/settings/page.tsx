@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Moon, Palette, Pipette, Save, Sun, User as UserIcon } from "lucide-react";
+import { AlertCircle, Check, Moon, Pipette, Save, Sun, User as UserIcon } from "lucide-react";
 import type { User } from "@/contracts/types";
 import { cn } from "@/lib/utils";
 import { getMe, logout } from "@/components/api";
@@ -12,6 +12,7 @@ import {
   CLUB_POSITIONS,
   type ClubPosition,
   getUserUiPref,
+  isSafeHttpUrl,
   setUserUiPref,
 } from "@/components/profilePrefs";
 import { useTheme } from "@/components/ThemeContext";
@@ -79,7 +80,9 @@ export default function SettingsPage() {
   const [position, setPosition] = useState<ClubPosition>("Chuyên môn");
   const [avatarColor, setAvatarColor] = useState<string>(AVATAR_PRESETS[0]);
   const [hexDraft, setHexDraft] = useState<string>(AVATAR_PRESETS[0]);
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [customPickerOpen, setCustomPickerOpen] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -91,6 +94,7 @@ export default function SettingsPage() {
       setPosition(prefs.position);
       setAvatarColor(prefs.avatarColor);
       setHexDraft(prefs.avatarColor);
+      setAvatarUrl(prefs.avatarUrl ?? "");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Không thể tải cài đặt";
       if (/chưa đăng nhập|phiên đăng nhập|401/i.test(message)) {
@@ -115,14 +119,20 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSavePrefs = (e: React.FormEvent) => {
+  const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError("");
     if (!me) return;
-    setUserUiPref(me.username, { position, avatarColor });
+    const cleanUrl = avatarUrl.trim();
+    if (cleanUrl && !isSafeHttpUrl(cleanUrl)) {
+      setFormError("URL ảnh đại diện cần bắt đầu bằng http:// hoặc https://");
+      return;
+    }
+    setUserUiPref(me.username, { position, avatarColor, avatarUrl: cleanUrl });
     notifyAvatarChanged();
     addToast({
-      title: "Đã lưu tùy chọn cá nhân",
-      description: "Chức vụ và màu ảnh đại diện đã được cập nhật trên trình duyệt",
+      title: "Đã lưu thay đổi",
+      description: "Chức vụ và tùy chọn ảnh đại diện đã được cập nhật",
       variant: "success",
     });
   };
@@ -174,14 +184,15 @@ export default function SettingsPage() {
     <div className="flex min-h-screen flex-1 flex-col">
       <Header user={me} onLogout={handleLogout} />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 pb-28 pt-6 sm:px-6 lg:pb-12 lg:pt-8">
+      <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-4 pb-28 pt-6 sm:px-6 lg:pb-12 lg:pt-8">
         <div className="animate-fade-up">
-          <h1 className="text-2xl font-medium text-ink-primary">Cài đặt</h1>
+          <h1 className="text-2xl font-medium text-ink-primary">Cài đặt tài khoản</h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Xem thông tin tài khoản và tùy chỉnh giao diện cá nhân
+            Quản lý hồ sơ hiển thị và giao diện Sáng / Tối cá nhân
           </p>
         </div>
 
+        {/* Section 1: Unified Profile Card matching original CrowFlow */}
         <section className="soft-card space-y-5 rounded-2xl p-6">
           <div className="border-hairline flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div className="flex items-center gap-3">
@@ -191,45 +202,22 @@ export default function SettingsPage() {
               <div>
                 <h2 className="text-base font-medium text-ink-primary">Thông tin tài khoản</h2>
                 <p className="text-xs text-ink-secondary">
-                  Dữ liệu định danh được đồng bộ từ hệ thống tài khoản
+                  Hiển thị trên thẻ công việc và thanh điều hướng
                 </p>
               </div>
             </div>
             <RoleBadge role={me.role} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs font-medium text-ink-muted">Tên hiển thị</p>
-              <p className="mt-1 text-sm font-medium text-ink-primary">{me.displayName}</p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-ink-muted">Username</p>
-              <p className="mt-1 font-mono text-sm text-ink-primary">@{me.username}</p>
-            </div>
-            <div className="sm:col-span-2">
-              <p className="text-xs font-medium text-ink-muted">Email</p>
-              <p className="mt-1 text-sm text-ink-primary">{me.email}</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="soft-card space-y-5 rounded-2xl p-6">
-          <div className="border-hairline flex items-center gap-3 border-b pb-4">
-            <span className="border-hairline bg-raised flex h-9 w-9 items-center justify-center rounded-lg border">
-              <Palette className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
-            </span>
-            <div>
-              <h2 className="text-base font-medium text-ink-primary">Tùy chọn hiển thị</h2>
-              <p className="text-xs text-ink-secondary">
-                Chức vụ CLB và màu ảnh đại diện được lưu cục bộ trên trình duyệt
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSavePrefs} className="space-y-5">
+          <form onSubmit={handleSaveProfile} className="space-y-5" noValidate>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <Avatar name={me.displayName} color={avatarColor} size="lg" className="sm:mt-1" />
+              <Avatar
+                name={me.displayName}
+                color={avatarColor}
+                avatarUrl={avatarUrl && isSafeHttpUrl(avatarUrl) ? avatarUrl : undefined}
+                size="lg"
+                className="sm:mt-1"
+              />
               <div className="min-w-0 flex-1 space-y-3">
                 <p className="text-xs font-medium text-ink-secondary">Màu ảnh đại diện</p>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -377,37 +365,115 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="settings-position"
-                className="mb-1.5 block text-xs font-medium text-ink-secondary"
-              >
-                Chức vụ trong CLB
-              </label>
-              <select
-                id="settings-position"
-                name="position"
-                value={position}
-                onChange={(e) => setPosition(e.target.value as ClubPosition)}
-                className="input-field h-10 w-full max-w-sm rounded-lg px-3.5 text-sm"
-              >
-                {CLUB_POSITIONS.map((pos) => (
-                  <option key={pos} value={pos}>
-                    {pos}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="settings-name"
+                  className="mb-2 block text-xs font-medium text-ink-secondary"
+                >
+                  Họ tên
+                </label>
+                <input
+                  id="settings-name"
+                  name="displayName"
+                  type="text"
+                  value={me.displayName}
+                  readOnly
+                  className="input-field h-10 w-full cursor-default rounded-lg px-3 text-sm opacity-75"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-username"
+                  className="mb-2 block text-xs font-medium text-ink-secondary"
+                >
+                  Username
+                </label>
+                <input
+                  id="settings-username"
+                  name="username"
+                  type="text"
+                  value={`@${me.username}`}
+                  readOnly
+                  className="input-field h-10 w-full cursor-default rounded-lg px-3 font-mono text-sm opacity-75"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="settings-email"
+                  className="mb-2 block text-xs font-medium text-ink-secondary"
+                >
+                  Email
+                </label>
+                <input
+                  id="settings-email"
+                  name="email"
+                  type="email"
+                  value={me.email}
+                  readOnly
+                  className="input-field h-10 w-full cursor-default rounded-lg px-3 text-sm opacity-75"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-position"
+                  className="mb-2 block text-xs font-medium text-ink-secondary"
+                >
+                  Chức vụ trong CLB
+                </label>
+                <select
+                  id="settings-position"
+                  name="position"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value as ClubPosition)}
+                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                >
+                  {CLUB_POSITIONS.map((pos) => (
+                    <option key={pos} value={pos} className="bg-card-solid text-ink-primary">
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-avatar-url"
+                  className="mb-2 block text-xs font-medium text-ink-secondary"
+                >
+                  URL ảnh đại diện (tùy chọn)
+                </label>
+                <input
+                  id="settings-avatar-url"
+                  name="avatarUrl"
+                  type="url"
+                  value={avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                />
+              </div>
             </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[#dc2626]/35 bg-[#dc2626]/10 px-3 py-2 text-xs text-[#b91c1c] dark:border-[#e5484d]/40 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <div className="flex justify-end">
               <ActionButton type="submit" variant="primary">
                 <Save className="h-4 w-4" strokeWidth={1.5} />
-                Lưu tùy chọn
+                Lưu thay đổi
               </ActionButton>
             </div>
           </form>
         </section>
 
+        {/* Section 2: Theme Toggle */}
         <section className="soft-card flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6">
           <div className="flex items-center gap-3">
             <span className="border-hairline bg-raised flex h-9 w-9 items-center justify-center rounded-lg border">

@@ -248,7 +248,7 @@ export function OwlCornerPeek() {
       >
         <div
           className={cn(
-            "h-full w-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.34,1.38,0.64,1)]",
+            "ease-owl-peek h-full w-full transition-[transform,opacity] duration-300",
             "translate-y-9 opacity-0 group-hover:translate-y-0 group-hover:opacity-100"
           )}
         >

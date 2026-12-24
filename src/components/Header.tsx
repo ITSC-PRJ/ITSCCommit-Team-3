@@ -104,8 +104,8 @@ function DockBar({ items, placement }: { items: NavItem[]; placement: "top" | "b
 }
 
 interface HeaderProps {
-  user: User;
-  onLogout: () => void | Promise<void>;
+  user: User | null;
+  onLogout?: () => void | Promise<void>;
 }
 
 export function Header({ user, onLogout }: HeaderProps) {
@@ -114,11 +114,15 @@ export function Header({ user, onLogout }: HeaderProps) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [avatarColor, setAvatarColor] = useState("#5B5BD6");
+  const [avatarUrl, setAvatarUrl] = useState("");
   const logoutRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setAvatarColor(getUserUiPref(user.username).avatarColor);
-  }, [user.username, avatarTick]);
+    if (!user) return;
+    const prefs = getUserUiPref(user.username);
+    setAvatarColor(prefs.avatarColor);
+    setAvatarUrl(prefs.avatarUrl ?? "");
+  }, [user, avatarTick]);
 
   useEffect(() => {
     if (!logoutOpen) return;
@@ -145,10 +149,10 @@ export function Header({ user, onLogout }: HeaderProps) {
         label: "Trang chủ",
         icon: Home,
         href: "/",
-        active: pathname === "/" || pathname.startsWith("/tasks/") && pathname !== "/tasks/new",
+        active: pathname === "/" || (pathname.startsWith("/tasks/") && pathname !== "/tasks/new"),
       },
     ];
-    if (user.role === "admin") {
+    if (user?.role === "admin") {
       list.push({
         id: "new-task",
         label: "Tạo task",
@@ -166,9 +170,10 @@ export function Header({ user, onLogout }: HeaderProps) {
       active: pathname.startsWith("/settings"),
     });
     return list;
-  }, [pathname, user.role]);
+  }, [pathname, user?.role]);
 
   const handleConfirmLogout = async () => {
+    if (!onLogout) return;
     setLoggingOut(true);
     try {
       await onLogout();
@@ -207,51 +212,78 @@ export function Header({ user, onLogout }: HeaderProps) {
                 )}
               </button>
 
-              <Link
-                href="/settings"
-                title="Cài đặt tài khoản"
-                className="border-hairline bg-card-solid hover:border-strong-token inline-flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-2.5 text-sm text-ink-primary transition-colors sm:pr-3"
-              >
-                <Avatar name={user.displayName} color={avatarColor} size="xs" />
-                <span className="hidden max-w-[140px] truncate font-medium xl:inline">
-                  {user.displayName}
-                </span>
-                <RoleBadge role={user.role} />
-              </Link>
+              {user ? (
+                <>
+                  <Link
+                    href="/settings"
+                    title="Cài đặt tài khoản"
+                    className="border-hairline bg-card-solid hover:border-strong-token inline-flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-2.5 text-sm text-ink-primary transition-colors sm:pr-3"
+                  >
+                    <Avatar
+                      name={user.displayName}
+                      color={avatarColor}
+                      avatarUrl={avatarUrl || undefined}
+                      size="xs"
+                    />
+                    <span className="hidden max-w-[140px] truncate font-medium xl:inline">
+                      {user.displayName}
+                    </span>
+                    <RoleBadge role={user.role} />
+                  </Link>
 
-              <div className="relative" ref={logoutRef}>
-                <button
-                  type="button"
-                  onClick={() => setLogoutOpen((o) => !o)}
-                  aria-expanded={logoutOpen}
-                  aria-haspopup="menu"
-                  aria-label="Mở tùy chọn đăng xuất"
-                  title="Đăng xuất"
-                  className={cn(
-                    "inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150",
-                    logoutOpen
-                      ? "border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] dark:border-[#e5484d]/45 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
-                      : "border-hairline bg-card-solid text-ink-secondary hover:border-[#dc2626]/35 hover:bg-[#dc2626]/10 hover:text-[#dc2626] dark:hover:border-[#e5484d]/40 dark:hover:bg-[#e5484d]/15 dark:hover:text-[#fca5a5]"
-                  )}
-                >
-                  <LogOut className="h-4 w-4" strokeWidth={1.5} />
-                </button>
-
-                {logoutOpen && (
-                  <div role="menu" className="floating-panel absolute right-0 z-50 mt-2 w-40 rounded-xl p-1.5">
+                  <div className="relative" ref={logoutRef}>
                     <button
                       type="button"
-                      role="menuitem"
-                      disabled={loggingOut}
-                      onClick={handleConfirmLogout}
-                      className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#dc2626]/10 text-xs font-medium text-[#b91c1c] transition-colors hover:bg-[#dc2626]/15 disabled:opacity-50 dark:bg-[#e5484d]/15 dark:text-[#fca5a5] dark:hover:bg-[#e5484d]/25"
+                      onClick={() => setLogoutOpen((o) => !o)}
+                      aria-expanded={logoutOpen}
+                      aria-haspopup="menu"
+                      aria-label="Mở tùy chọn đăng xuất"
+                      title="Đăng xuất"
+                      className={cn(
+                        "inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150",
+                        logoutOpen
+                          ? "border-[#dc2626]/40 bg-[#dc2626]/10 text-[#dc2626] dark:border-[#e5484d]/45 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
+                          : "border-hairline bg-card-solid text-ink-secondary hover:border-[#dc2626]/35 hover:bg-[#dc2626]/10 hover:text-[#dc2626] dark:hover:border-[#e5484d]/40 dark:hover:bg-[#e5484d]/15 dark:hover:text-[#fca5a5]"
+                      )}
                     >
                       <LogOut className="h-4 w-4" strokeWidth={1.5} />
-                      {loggingOut ? "Đang thoát..." : "Đăng xuất"}
                     </button>
+
+                    {logoutOpen && (
+                      <div role="menu" className="floating-panel absolute right-0 z-50 mt-2 w-40 rounded-xl p-1.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={loggingOut}
+                          onClick={handleConfirmLogout}
+                          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#dc2626]/10 text-xs font-medium text-[#b91c1c] transition-colors hover:bg-[#dc2626]/15 disabled:opacity-50 dark:bg-[#e5484d]/15 dark:text-[#fca5a5] dark:hover:bg-[#e5484d]/25"
+                        >
+                          <LogOut className="h-4 w-4" strokeWidth={1.5} />
+                          {loggingOut ? "Đang thoát..." : "Đăng xuất"}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                </>
+              ) : (
+                <div className="border-hairline bg-card-solid inline-flex h-9 items-center rounded-full border px-1 text-xs font-medium">
+                  <Link
+                    href="/login"
+                    className="inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-ink-secondary transition-colors hover:text-ink-primary"
+                  >
+                    Sign in
+                  </Link>
+                  <span className="select-none text-ink-muted" aria-hidden="true">
+                    /
+                  </span>
+                  <Link
+                    href="/register"
+                    className="hover:bg-raised inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-ink-primary transition-colors"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

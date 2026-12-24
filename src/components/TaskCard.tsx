@@ -5,9 +5,13 @@ import Link from "next/link";
 import { ArrowUpRight, CalendarClock, UserRound } from "lucide-react";
 import type { Task } from "@/contracts/types";
 import { cn } from "@/lib/utils";
-import { formatDeadlineVN, isTaskOverdue } from "@/components/profilePrefs";
+import {
+  formatDeadlineVN,
+  getDeadlineUrgency,
+  getTaskProgressPercent,
+} from "@/components/profilePrefs";
 import { OwlCornerPeek } from "@/components/AuthOwlPeek";
-import { TaskStatusBadge } from "@/components/ui/Badge";
+import { TaskCodeChip, TaskStatusBadge } from "@/components/ui/Badge";
 
 interface TaskCardProps {
   task: Task;
@@ -16,7 +20,24 @@ interface TaskCardProps {
 }
 
 export function TaskCard({ task, assigneeDisplayName, nowMs = 0 }: TaskCardProps) {
-  const overdue = nowMs > 0 && isTaskOverdue(task, nowMs);
+  const isCompleted = task.status === "Hoàn thành";
+  const urgency =
+    nowMs > 0
+      ? getDeadlineUrgency(task.deadline, nowMs, isCompleted)
+      : isCompleted
+      ? "completed"
+      : "calm";
+  const overdue = urgency === "overdue";
+  const percent = getTaskProgressPercent(task.status);
+
+  const urgencyTextClass =
+    overdue
+      ? "font-medium text-[#b91c1c] dark:text-[#fca5a5]"
+      : urgency === "critical"
+      ? "font-medium text-accent-brand"
+      : urgency === "warning"
+      ? "text-ink-primary"
+      : "text-ink-secondary";
 
   return (
     <div className="group relative h-full">
@@ -26,15 +47,13 @@ export function TaskCard({ task, assigneeDisplayName, nowMs = 0 }: TaskCardProps
         className={cn(
           "soft-card ease-calm relative z-10 flex h-full flex-col rounded-2xl p-5",
           "transition-[border-color,background-color,transform] duration-150",
-          "hover:border-strong-token hover:-translate-y-0.5 active:scale-[0.98]",
+          "hover:border-strong-token hover:bg-raised/40 hover:-translate-y-0.5 active:scale-[0.98]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]",
           overdue && "border-[#dc2626]/45 dark:border-[#e5484d]/50"
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="keycap-code inline-flex h-7 items-center rounded-md px-2 font-mono text-xs font-medium tabular-nums text-ink-primary">
-            #{task.id}
-          </span>
+          <TaskCodeChip id={task.id} />
           <TaskStatusBadge status={task.status} overdue={overdue} />
         </div>
 
@@ -57,15 +76,36 @@ export function TaskCard({ task, assigneeDisplayName, nowMs = 0 }: TaskCardProps
             <span className="text-ink-muted">@{task.assignee}</span>
           </span>
 
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 tabular-nums",
-              overdue ? "font-medium text-[#b91c1c] dark:text-[#fca5a5]" : "text-ink-secondary"
-            )}
-          >
+          <span className={cn("inline-flex items-center gap-1.5 tabular-nums", urgencyTextClass)}>
             <CalendarClock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
             <span>{formatDeadlineVN(task.deadline)}</span>
           </span>
+        </div>
+
+        <div className="mt-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="text-ink-muted">Tiến độ: {task.status}</span>
+            <span className="font-mono font-medium tabular-nums text-ink-primary">
+              {percent}%
+            </span>
+          </div>
+          <div
+            className="bg-raised border-hairline h-1.5 w-full overflow-hidden rounded-full border"
+            role="progressbar"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Tiến độ công việc ${task.title}: ${percent}%`}
+          >
+            <div
+              className={cn(
+                "ease-calm h-full w-full origin-left rounded-full transition-transform duration-300",
+                overdue ? "bg-[#dc2626] dark:bg-[#e5484d]" : "bg-accent-brand",
+                isCompleted && "opacity-65"
+              )}
+              style={{ transform: `scaleX(${percent / 100})` }}
+            />
+          </div>
         </div>
       </Link>
     </div>

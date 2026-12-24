@@ -1,4 +1,4 @@
-import type { Task } from "@/contracts/types";
+import type { Task, TaskStatus } from "@/contracts/types";
 
 export const CLUB_POSITIONS = [
   "Chủ nhiệm CLB",
@@ -23,6 +23,7 @@ export const AVATAR_PRESETS = [
 export interface UserUiPref {
   position: ClubPosition;
   avatarColor: string;
+  avatarUrl?: string;
 }
 
 const PREFS_KEY = "crowflow_ui_prefs_v1";
@@ -49,17 +50,23 @@ export function getUserUiPref(username: string): UserUiPref {
     saved?.avatarColor && /^#[0-9a-fA-F]{6}$/.test(saved.avatarColor)
       ? saved.avatarColor.toUpperCase()
       : AVATAR_PRESETS[0];
-  return { position: validPosition, avatarColor: validColor };
+  const rawUrl = typeof saved?.avatarUrl === "string" ? saved.avatarUrl.trim() : "";
+  const validUrl = rawUrl && isSafeHttpUrl(rawUrl) ? rawUrl : "";
+  return { position: validPosition, avatarColor: validColor, avatarUrl: validUrl };
 }
 
 export function setUserUiPref(username: string, patch: Partial<UserUiPref>): UserUiPref {
   const current = getUserUiPref(username);
+  const nextRawUrl =
+    patch.avatarUrl !== undefined ? patch.avatarUrl.trim() : (current.avatarUrl ?? "");
+  const nextUrl = nextRawUrl && isSafeHttpUrl(nextRawUrl) ? nextRawUrl : "";
   const next: UserUiPref = {
     position: patch.position && CLUB_POSITIONS.includes(patch.position) ? patch.position : current.position,
     avatarColor:
       patch.avatarColor && /^#[0-9a-fA-F]{6}$/.test(patch.avatarColor)
         ? patch.avatarColor.toUpperCase()
         : current.avatarColor,
+    avatarUrl: nextUrl,
   };
   if (typeof window !== "undefined") {
     try {
@@ -133,4 +140,42 @@ export function isTaskOverdue(task: Pick<Task, "deadline" | "status">, nowMs: nu
 export function isSafeHttpUrl(url: string): boolean {
   const trimmed = url.trim();
   return /^https?:\/\/\S+$/i.test(trimmed);
+}
+
+export function stripVietnameseTones(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D");
+}
+
+export type DeadlineUrgency = "completed" | "overdue" | "critical" | "warning" | "calm";
+
+export function getDeadlineUrgency(
+  deadlineISO: string,
+  nowMs: number,
+  isCompleted: boolean
+): DeadlineUrgency {
+  if (isCompleted) return "completed";
+  const target = new Date(deadlineISO).getTime();
+  if (Number.isNaN(target)) return "calm";
+  const diff = target - nowMs;
+  if (diff < 0) return "overdue";
+  if (diff < 24 * 3600 * 1000) return "critical";
+  if (diff < 72 * 3600 * 1000) return "warning";
+  return "calm";
+}
+
+export function getTaskProgressPercent(status: TaskStatus): number {
+  switch (status) {
+    case "Hoàn thành":
+      return 100;
+    case "Chờ kiểm tra":
+      return 80;
+    case "Đang làm":
+      return 40;
+    default:
+      return 0;
+  }
 }

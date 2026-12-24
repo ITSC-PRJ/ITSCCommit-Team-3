@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowDownWideNarrow,
   CheckCircle2,
   CircleDashed,
   Clock,
@@ -19,21 +20,27 @@ import {
 import type { Task, TaskStatus, User } from "@/contracts/types";
 import { cn } from "@/lib/utils";
 import { getMe, getTasks, getUsers, logout } from "@/components/api";
-import { isTaskOverdue } from "@/components/profilePrefs";
+import {
+  isTaskOverdue,
+  stripVietnameseTones,
+  toDateKey,
+} from "@/components/profilePrefs";
 import { useTheme } from "@/components/ThemeContext";
 import { Header } from "@/components/Header";
 import { CrowFlowWordmark } from "@/components/CrowFlowWordmark";
 import { TaskCard } from "@/components/TaskCard";
+import { CalendarFilter, type DateFilterValue } from "@/components/CalendarFilter";
+import { TaskFormModal } from "@/components/TaskFormModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-type StatusFilter = "all" | TaskStatus;
+type DashboardFilter = "all" | TaskStatus | "overdue";
 
 interface StatItem {
-  id: StatusFilter;
+  id: DashboardFilter;
   label: string;
   count: number;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }
 
 export default function HomePage() {
@@ -42,13 +49,20 @@ export default function HomePage() {
 
   const [me, setMe] = useState<User | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [userMap, setUserMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<DashboardFilter>("all");
   const [query, setQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({
+    mode: "single",
+    start: null,
+    end: null,
+    preset: null,
+  });
+  const [createOpen, setCreateOpen] = useState(false);
   const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
@@ -69,16 +83,19 @@ export default function HomePage() {
 
       if (currentUser.role === "admin") {
         try {
-          const users = await getUsers();
+          const list = await getUsers();
+          setUsers(list);
           const map: Record<string, string> = {};
-          for (const u of users) {
+          for (const u of list) {
             map[u.username] = u.displayName;
           }
           setUserMap(map);
         } catch {
+          setUsers([currentUser]);
           setUserMap({ [currentUser.username]: currentUser.displayName });
         }
       } else {
+        setUsers([]);
         setUserMap({ [currentUser.username]: currentUser.displayName });
       }
     } catch (err) {
@@ -130,28 +147,52 @@ export default function HomePage() {
 
   const stats: StatItem[] = useMemo(
     () => [
-      { id: "all", label: "Tất cả", count: counts.total, icon: LayoutGrid },
-      { id: "Đã giao", label: "Đã giao", count: counts.assigned, icon: CircleDashed },
-      { id: "Đang làm", label: "Đang làm", count: counts.inProgress, icon: Clock },
-      { id: "Chờ kiểm tra", label: "Chờ kiểm tra", count: counts.waiting, icon: Eye },
-      { id: "Hoàn thành", label: "Hoàn thành", count: counts.done, icon: CheckCircle2 },
+      { id: "all", label: "Tất cả", count: counts.total, Icon: LayoutGrid },
+      { id: "Đã giao", label: "Đã giao", count: counts.assigned, Icon: CircleDashed },
+      { id: "Đang làm", label: "Đang làm", count: counts.inProgress, Icon: Clock },
+      { id: "Chờ kiểm tra", label: "Chờ kiểm tra", count: counts.waiting, Icon: Eye },
+      { id: "Hoàn thành", label: "Hoàn thành", count: counts.done, Icon: CheckCircle2 },
+      { id: "overdue", label: "Quá hạn", count: counts.overdue, Icon: AlertTriangle },
     ],
     [counts]
   );
 
   const visibleTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const normalizedQuery = stripVietnameseTones(query.trim().toLowerCase());
+
     const filtered = tasks.filter((t) => {
-      if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (overdueOnly && (nowMs === 0 || !isTaskOverdue(t, nowMs))) return false;
-      if (!q) return true;
-      const displayName = (userMap[t.assignee] ?? "").toLowerCase();
-      return (
-        String(t.id).includes(q) ||
-        t.title.toLowerCase().includes(q) ||
-        t.assignee.toLowerCase().includes(q) ||
-        displayName.includes(q)
-      );
+      if (activeFilter === "overdue") {
+        if (nowMs === 0 || !isTaskOverdue(t, nowMs)) return false;
+      } else if (activeFilter !== "all" && t.status !== activeFilter) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const displayName = userMap[t.assignee] ?? "";
+        const haystack = stripVietnameseTones(
+          [`#${t.id}`, String(t.id), t.title, t.assignee, displayName, t.status]
+            .join(" ")
+            .toLowerCase()
+        );
+        if (!haystack.includes(normalizedQuery)) return false;
+      }
+
+      if (dateFilter.preset === "overdue") {
+        return nowMs > 0 && isTaskOverdue(t, nowMs);
+      }
+
+      if (dateFilter.start) {
+        const taskDate = new Date(t.deadline);
+        if (Number.isNaN(taskDate.getTime())) return false;
+        const taskKey = toDateKey(taskDate);
+        if (dateFilter.mode === "range" && dateFilter.end) {
+          if (taskKey < dateFilter.start || taskKey > dateFilter.end) return false;
+        } else {
+          if (taskKey !== dateFilter.start) return false;
+        }
+      }
+
+      return true;
     });
 
     return [...filtered].sort((a, b) => {
@@ -170,7 +211,17 @@ export default function HomePage() {
       if (Number.isNaN(bTime)) return -1;
       return aTime - bTime;
     });
-  }, [tasks, statusFilter, overdueOnly, query, nowMs, userMap]);
+  }, [tasks, activeFilter, query, dateFilter, nowMs, userMap]);
+
+  const hasFilters = Boolean(
+    query.trim() || activeFilter !== "all" || dateFilter.start || dateFilter.preset
+  );
+
+  const clearAllFilters = () => {
+    setQuery("");
+    setActiveFilter("all");
+    setDateFilter({ mode: dateFilter.mode, start: null, end: null, preset: null });
+  };
 
   if (loading) {
     return (
@@ -218,74 +269,78 @@ export default function HomePage() {
           <div>
             <h1 className="flex flex-wrap items-baseline gap-2.5 text-2xl font-medium text-ink-primary sm:text-3xl">
               <span>Trang chủ</span>
-              <CrowFlowWordmark className="text-2xl sm:text-3xl" />
+              <CrowFlowWordmark className="text-3xl leading-tight" />
             </h1>
-            <p className="mt-1.5 text-sm text-ink-secondary">
+            <p className="mt-1 text-sm text-ink-secondary">
               {me.role === "admin"
-                ? "Theo dõi tiến độ, duyệt bài và giao công việc cho thành viên"
+                ? "Theo dõi tiến độ, duyệt bài và giao công việc theo deadline gần nhất"
                 : "Theo dõi công việc được giao và gửi báo cáo đúng hạn"}
             </p>
           </div>
 
           {me.role === "admin" && (
-            <Link href="/tasks/new" className="shrink-0">
-              <ActionButton variant="primary" size="lg" className="w-full sm:w-auto">
-                <Plus className="h-4 w-4" strokeWidth={1.5} />
-                Tạo task
-              </ActionButton>
-            </Link>
+            <ActionButton
+              variant="primary"
+              size="md"
+              onClick={() => setCreateOpen(true)}
+              className="shrink-0"
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.5} />
+              Tạo task
+            </ActionButton>
           )}
         </section>
 
+        {/* Tactile Clickable Filter Stat Buttons */}
         <section
           aria-label="Bộ lọc trạng thái công việc"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
         >
           {stats.map((stat) => {
-            const Icon = stat.icon;
-            const active = statusFilter === stat.id && !overdueOnly;
+            const Icon = stat.Icon;
+            const selected = activeFilter === stat.id;
             return (
               <button
                 key={stat.id}
                 type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setStatusFilter(stat.id);
-                  setOverdueOnly(false);
-                }}
+                aria-pressed={selected}
+                onClick={() => setActiveFilter(stat.id)}
                 className={cn(
-                  "soft-card ease-calm group flex cursor-pointer items-center justify-between gap-2 rounded-2xl p-3 text-left transition-[border-color,background-color,transform] duration-150 sm:p-4",
-                  "hover:-translate-y-0.5 active:scale-[0.98]",
+                  "soft-card ease-calm group flex cursor-pointer select-none items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-3.5 sm:py-3",
+                  "transition-[transform,border-color,background-color,box-shadow] duration-150",
+                  "hover:border-strong-token hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] active:shadow-none",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]",
-                  active
-                    ? "border-accent-token bg-accent-soft"
-                    : "hover:border-strong-token"
+                  selected
+                    ? "border-[var(--brand-accent-border)] bg-accent-soft shadow-[0_2px_0_var(--brand-accent-border),inset_0_1px_0_var(--inner-highlight)]"
+                    : "hover:bg-raised/60 shadow-[0_2px_0_var(--border-strong),inset_0_1px_0_var(--inner-highlight)]"
                 )}
               >
-                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+                <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                   <span
                     className={cn(
-                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-9 sm:w-9",
-                      active
+                      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150 sm:h-8 sm:w-8",
+                      selected
                         ? "bg-accent-brand border-accent-token text-white dark:text-[#0c0816]"
-                        : "border-hairline bg-raised text-ink-secondary group-hover:text-ink-primary"
+                        : "bg-raised border-hairline text-ink-secondary group-hover:text-ink-primary"
                     )}
                   >
                     <Icon className="h-4 w-4" strokeWidth={1.5} />
                   </span>
                   <span
                     className={cn(
-                      "text-xs font-medium leading-tight sm:text-sm",
-                      active ? "text-accent-brand" : "text-ink-secondary group-hover:text-ink-primary"
+                      "whitespace-nowrap text-xs font-medium",
+                      selected ? "text-accent-brand" : "text-ink-primary"
                     )}
                   >
                     {stat.label}
                   </span>
-                </div>
+                </span>
                 <span
                   className={cn(
-                    "shrink-0 font-mono text-lg font-medium tabular-nums sm:text-xl",
-                    active ? "text-accent-brand" : "text-ink-primary"
+                    "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md border px-1.5 font-mono text-xs font-medium tabular-nums transition-colors duration-150 sm:h-7 sm:min-w-7 sm:px-2 sm:text-sm",
+                    selected
+                      ? "bg-card-solid border-[var(--brand-accent-border)] text-accent-brand"
+                      : "bg-raised border-hairline text-ink-secondary group-hover:text-ink-primary"
                   )}
                 >
                   {stat.count}
@@ -295,8 +350,9 @@ export default function HomePage() {
           })}
         </section>
 
-        <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 sm:max-w-md">
+        {/* Search & Calendar Toolbar */}
+        <section className="relative z-30 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
               strokeWidth={1.5}
@@ -304,101 +360,65 @@ export default function HomePage() {
             <input
               id="task-search"
               name="taskSearch"
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo mã, tên task hoặc người nhận..."
+              placeholder="Tìm tên công việc, mã # hoặc người nhận"
               aria-label="Tìm kiếm công việc"
-              className="input-field h-10 w-full rounded-xl pl-9 pr-9 text-sm"
+              className="input-field h-10 w-full rounded-lg pl-9 pr-9 text-sm"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Xóa từ khóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-muted hover:text-ink-primary"
+                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
               >
-                <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {counts.overdue > 0 && (
-              <button
-                type="button"
-                aria-pressed={overdueOnly}
-                onClick={() => {
-                  setOverdueOnly((prev) => !prev);
-                  setStatusFilter("all");
-                }}
-                className={cn(
-                  "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-colors",
-                  overdueOnly
-                    ? "border-[#dc2626]/50 bg-[#dc2626]/15 text-[#991b1b] dark:border-[#e5484d]/50 dark:bg-[#e5484d]/20 dark:text-[#fca5a5]"
-                    : "border-hairline bg-card-solid text-ink-secondary hover:border-[#dc2626]/40 hover:text-[#b91c1c] dark:hover:text-[#fca5a5]"
-                )}
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                <span>Chỉ xem quá hạn</span>
-                <span className="font-mono tabular-nums">({counts.overdue})</span>
-              </button>
-            )}
+          <CalendarFilter tasks={tasks} value={dateFilter} onChange={setDateFilter} />
 
-            <button
-              type="button"
-              onClick={() => void loadData()}
-              aria-label="Tải lại danh sách công việc"
-              title="Làm mới"
-              className="border-hairline bg-card-solid hover:border-strong-token inline-flex h-10 w-10 items-center justify-center rounded-xl border text-ink-secondary transition-colors hover:text-ink-primary"
-            >
-              <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            aria-label="Tải lại danh sách công việc"
+            title="Làm mới"
+            className="border-hairline bg-card-solid hover:border-strong-token inline-flex h-10 w-full sm:w-10 shrink-0 items-center justify-center gap-2 rounded-lg border text-sm text-ink-secondary transition-colors hover:text-ink-primary"
+          >
+            <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
+            <span className="sm:hidden">Làm mới</span>
+          </button>
         </section>
 
-        {visibleTasks.length === 0 ? (
-          <EmptyState
-            title={
-              tasks.length === 0
-                ? "Chưa có công việc nào"
-                : "Không tìm thấy công việc phù hợp"
-            }
-            description={
-              tasks.length === 0
-                ? me.role === "admin"
-                  ? "Tạo công việc đầu tiên để bắt đầu phân công cho thành viên"
-                  : "Hiện chưa có công việc nào được giao cho bạn"
-                : "Thử thay đổi từ khóa tìm kiếm hoặc chọn lại bộ lọc trạng thái"
-            }
-            action={
-              tasks.length === 0 && me.role === "admin" ? (
-                <Link href="/tasks/new">
-                  <ActionButton variant="primary">
-                    <Plus className="h-4 w-4" strokeWidth={1.5} />
-                    Tạo task đầu tiên
-                  </ActionButton>
-                </Link>
-              ) : (
-                (query || statusFilter !== "all" || overdueOnly) && (
-                  <ActionButton
-                    variant="secondary"
-                    onClick={() => {
-                      setQuery("");
-                      setStatusFilter("all");
-                      setOverdueOnly(false);
-                    }}
-                  >
-                    Xóa bộ lọc
-                  </ActionButton>
-                )
-              )
-            }
-          />
-        ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+          <span className="inline-flex items-center gap-2">
+            <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span>
+              Hiển thị{" "}
+              <strong className="font-medium tabular-nums text-ink-primary">
+                {visibleTasks.length}
+              </strong>{" "}
+              công việc · Ưu tiên deadline gấp
+            </span>
+          </span>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-ink-secondary underline underline-offset-4 hover:text-ink-primary"
+            >
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
+
+        {visibleTasks.length > 0 ? (
           <section
             aria-label="Danh sách công việc"
-            className="grid grid-cols-1 gap-5 pt-4 md:grid-cols-2 xl:grid-cols-3"
+            className="grid grid-cols-1 gap-4 pt-3 md:grid-cols-2 lg:grid-cols-3"
           >
             {visibleTasks.map((task) => (
               <div key={task.id} data-scroll-reveal>
@@ -410,8 +430,47 @@ export default function HomePage() {
               </div>
             ))}
           </section>
+        ) : (
+          <EmptyState
+            title={
+              tasks.length === 0
+                ? "Chưa có công việc nào"
+                : "Không tìm thấy công việc phù hợp"
+            }
+            description={
+              tasks.length === 0
+                ? me.role === "admin"
+                  ? "Tạo công việc đầu tiên để bắt đầu phân công cho thành viên"
+                  : "Hiện chưa có công việc nào được giao cho bạn"
+                : "Thử xóa từ khóa hoặc chọn khoảng ngày khác"
+            }
+            action={
+              tasks.length === 0 && me.role === "admin" ? (
+                <ActionButton variant="primary" onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" strokeWidth={1.5} />
+                  Tạo task đầu tiên
+                </ActionButton>
+              ) : hasFilters ? (
+                <ActionButton variant="secondary" onClick={clearAllFilters}>
+                  Xóa bộ lọc
+                </ActionButton>
+              ) : undefined
+            }
+          />
         )}
       </main>
+
+      {me.role === "admin" && (
+        <TaskFormModal
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          mode="create"
+          users={users}
+          onSaved={(created) => {
+            setTasks((prev) => [created, ...prev]);
+          }}
+        />
+      )}
     </div>
   );
 }
