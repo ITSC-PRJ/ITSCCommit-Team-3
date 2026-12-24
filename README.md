@@ -1,52 +1,68 @@
 # ITSC Commit · Template Webapp Đội Thi
 
-> **Tech stack chuẩn:** Next.js 15 (App Router) · TypeScript · Tailwind CSS · shadcn/ui · Supabase · Vercel.
-> Template này được cấu hình sẵn để đội 4 thành viên clone về là chạy được ngay và vibe code có kỷ luật theo đúng quy chế cuộc thi.
+> **Tech stack chuẩn:** Next.js 15 (App Router) · TypeScript · Tailwind CSS 3.4 · shadcn/ui · **Google Sheets** · Vercel.
+> **Sản phẩm: CrowFlow** — web + bot Zalo giao việc và theo dõi việc cho CLB ITSC. **KHÔNG dùng Supabase hay database.**
+> Repo đã có khung, hợp đồng dữ liệu, dữ liệu giả và các file tạm theo [Tài liệu 1](docs/CrowFlow-TaiLieu1-TongQuyTrinh.md) (mục d1, f); đội 4 người clone về là làm được ngay theo đúng quy chế cuộc thi.
+> **Mới vào đội / chưa biết bắt đầu từ đâu?** Đọc [mục 2.1 Bắt đầu theo vùng của mình](#21-bắt-đầu-theo-vùng-của-mình) và [AGENTS.md](AGENTS.md) mục 4.
 
 ---
 
 ## Cấu trúc thư mục (Repository Tree)
 
 ```text
-repo-doi/
+crowflow/
 ├── README.md                          # Hướng dẫn chạy, deploy Vercel & thông tin đội
 ├── CONTRIBUTING.md                    # Quy định nhánh, commit, review & >= 2 PR hợp lệ/người
-├── AGENTS.md                          # Luật cho AI coding assistant (Next.js + Supabase + Git)
+├── AGENTS.md                          # Luật cho AI + bản đồ vùng làm việc của 4 người
 ├── components.json                    # Cấu hình shadcn/ui (style new-york, alias @/)
-├── package.json                       # Scripts: dev, build, lint, typecheck, test
+├── package.json                       # Scripts: dev, build, lint, typecheck, test; thư viện đã cài sẵn
 ├── tsconfig.json                      # TypeScript strict mode, path alias @/* -> ./src/*
 ├── next.config.ts                     # Cấu hình Next.js
-├── tailwind.config.ts                 # Cấu hình Tailwind CSS + theme variables
-├── .env.example                       # Mẫu biến môi trường Supabase
+├── tailwind.config.ts                 # Cấu hình Tailwind CSS 3.4 + theme variables
+├── .env.example                       # Mẫu 11 biến môi trường CrowFlow (Tài liệu 1, d7)
 ├── docs/
-│   ├── design.md                      # Chốt đề, routes, bảng Supabase, schema & UI tokens
+│   ├── CrowFlow-TaiLieu1-TongQuyTrinh.md  # Tổng quy trình, contract d1-d7, luồng e, mock f, lịch i
+│   ├── CrowFlow-TaiLieu2-Dung.md          # Dũng: backend, API task, bot Zalo
+│   ├── CrowFlow-TaiLieu2-Huy.md           # Huy: giao diện web (5 trang)
+│   ├── CrowFlow-TaiLieu2-Duyen.md         # Duyên: Gemini & luồng hỏi y/n
+│   ├── design.md                      # Chốt đề, routes, lưu trữ Sheet & UI tokens
 │   └── team-progress.md               # Bảng theo dõi Issue & PR đã merge của 4 thành viên
 ├── .agent/
 │   └── skills/                        # Bộ skill cho AI làm việc đúng quy trình đội
 │       ├── issue-to-pr/SKILL.md       # Issue -> code -> typecheck/lint/build -> PR
-│       ├── vibe-code-review/SKILL.md  # Review diff, bảo mật Supabase & hiểu code AI
+│       ├── vibe-code-review/SKILL.md  # Review diff, bảo mật secret & hiểu code AI
 │       └── demo-readiness/SKILL.md    # Fresh clone, deploy Vercel, Slide 10 trang, Video 2 phút
 ├── .github/
 │   ├── workflows/ci.yml               # CI tự động chạy lint, typecheck, test & build trên PR
 │   ├── PULL_REQUEST_TEMPLATE.md       # Mẫu PR kèm bảng bằng chứng kiểm tra
 │   └── ISSUE_TEMPLATE/                # Mẫu Bug Report, Feature, Task
-├── supabase/
-│   └── schema.sql                     # Lược đồ SQL & RLS policy (đồng bộ với Supabase Dashboard)
+├── apps-script/
+│   └── Code.gs                        # (Kiên, tuần 3) Gửi email task mới & nhắc hạn
 ├── src/
+│   ├── contracts/
+│   │   └── types.ts                   # HỢP ĐỒNG chung (d1) — Dũng KHÓA sau ngày 1
+│   ├── mocks/
+│   │   ├── data.ts                    # mockUsers, mockTasks (f)
+│   │   └── mockStore.ts               # Store giả theo interface Store (f)
 │   ├── app/
 │   │   ├── globals.css                # Tailwind & CSS variables của shadcn/ui
-│   │   ├── layout.tsx                 # Root layout & metadata
-│   │   ├── page.tsx                   # Trang chủ khởi đầu (kiểm tra kết nối Supabase an toàn)
-│   │   └── api/health/route.ts        # API health check
+│   │   ├── layout.tsx                 # Root layout & metadata (Huy)
+│   │   ├── (web)/                     # 5 trang web (Huy); (web) không xuất hiện trong URL
+│   │   │   └── page.tsx               # Trang "/" khởi đầu, Huy thay theo Prompt 3
+│   │   └── api/
+│   │       ├── tasks/                 # (Dũng) API xem/tạo/sửa/xóa task
+│   │       ├── zalo/webhook/          # (Dũng) Nơi Zalo gửi tin đến
+│   │       └── auth/                  # (Kiên) API đăng ký, đăng nhập, phiên
 │   ├── components/
 │   │   └── ui/button.tsx              # Component mẫu từ shadcn/ui
-│   ├── lib/
-│   │   ├── utils.ts                   # Hàm cn() dùng cho Tailwind/shadcn
-│   │   └── supabase/
-│   │       ├── client.ts              # Supabase client phía Browser (Client Components)
-│   │       └── server.ts              # Supabase client phía Server (Server Components / Route Handlers)
-│   └── types/
-│       └── database.ts                # Kiểu TypeScript cho dữ liệu & bảng Supabase
+│   └── lib/
+│       ├── utils.ts                   # Hàm cn() dùng cho Tailwind/shadcn
+│       ├── store.ts                   # getStore(): USE_MOCK ? mockStore : sheetStore (KHÓA)
+│       ├── zalo/                      # (Dũng) Gửi tin Zalo
+│       ├── ai/                        # (Duyên) extractTask.ts + file tạm
+│       ├── chat/                      # (Duyên) handleChatMessage.ts + file tạm
+│       ├── sheets/                    # (Kiên) sheetStore.ts tạm -> đọc/ghi Sheet thật
+│       └── auth/                      # (Kiên) session.ts tạm -> cookie + jose
 └── tests/
     └── smoke.test.mjs                 # Kiểm thử smoke mặc định (chạy bằng `npm test`)
 ```
@@ -65,27 +81,29 @@ repo-doi/
 **Yêu cầu công cụ:** Node.js **22+** (khớp với CI).
 
 ```powershell
-# 1. Cài đặt thư viện
+# 1. Cài đặt thư viện (đã gồm google-spreadsheet, google-auth-library, bcryptjs, jose, tsx)
 npm install
 
-# 2. Tạo file biến môi trường (nếu đã tạo project Supabase)
+# 2. Tạo file biến môi trường
 Copy-Item .env.example .env.local
-# Mở .env.local và điền NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+# Bắt đầu để USE_MOCK=true và NEXT_PUBLIC_UI_MOCK=true; chỉ điền khóa thật khi tới tuần ghép (xem Tài liệu 1, d7)
 
 # 3. Chạy ứng dụng ở chế độ phát triển
 npm run dev
 ```
 
-Mở trình duyệt tại `http://localhost:3000`. *(Nếu chưa điền `.env.local`, app vẫn chạy được ở chế độ khởi đầu để đội test giao diện ngay).*
+Mở trình duyệt tại `http://localhost:3000`. *(Nếu chưa có `.env.local`, mặc định vẫn chạy chế độ mock để cả nhóm thấy dữ liệu mẫu ngay: 2 user, 2 task.)*
 
-**Các lệnh kiểm tra trước khi mở PR:**
+**Các lệnh kiểm tra trước khi mở PR (CI cũng chạy đúng 4 lệnh này):**
 
 ```powershell
-npm run lint
 npm run typecheck
+npm run lint
 npm test
 npm run build
 ```
+
+Test riêng của từng vùng chạy bằng `npx tsx` (ví dụ `npx tsx src/app/api/tasks/permissions.test.ts`).
 
 **Thêm component `shadcn/ui` mới:**
 
@@ -93,18 +111,34 @@ npm run build
 npx shadcn@latest add card input dialog
 ```
 
+### 2.1 Bắt đầu theo vùng của mình
+
+Đọc [Tài liệu 1: Tổng quy trình](docs/CrowFlow-TaiLieu1-TongQuyTrinh.md) một lần, rồi đọc **Tài liệu 2 của mình**. Không cài thêm thư viện, không đổi `src/contracts/types.ts`, không sửa vùng người khác.
+
+| Bạn là | Đọc | Làm trước | File tạm ngày 1 cần thay |
+|---|---|---|---|
+| **Dũng** | `docs/CrowFlow-TaiLieu2-Dung.md` | Giữ khung + contract/mock; làm `src/app/api/tasks/`, `src/lib/zalo/`, webhook | `src/lib/store.ts` (giữ nguyên) |
+| **Huy** | `docs/CrowFlow-TaiLieu2-Huy.md` | `src/components/api.ts`, `/login`, `/register`, danh sách task | `src/app/(web)/page.tsx` (Prompt 3) |
+| **Duyên** | `docs/CrowFlow-TaiLieu2-Duyen.md` | Lấy `GEMINI_API_KEY`, làm `extractTask`, test 8 câu | `src/lib/ai/extractTask.ts`, `src/lib/chat/handleChatMessage.ts` |
+| **Kiên** | Tài liệu 1 mục **d5, e2, g4, i** + checklist trong `docs/CrowFlow-TaiLieu2-Duyen.md` §7 | Tạo Sheet 3 tab, lấy service account, làm `sheetStore`, auth + Apps Script | `src/lib/sheets/sheetStore.ts`, `src/lib/auth/session.ts` |
+
+Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`, `ApiResponse`, `ExtractResult`); dữ liệu giả nằm ở `src/mocks/data.ts` và `src/mocks/mockStore.ts`. Khi ghép, đổi cả `USE_MOCK=false` và `NEXT_PUBLIC_UI_MOCK=false` trong `.env.local` và trên Vercel.
+
 ## 3. Deploy lên Vercel
 
-1. Kết nối repo đội trên [Vercel](https://vercel.com) (Framework Preset: **Next.js**).
-2. Thêm 2 biến môi trường `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_ANON_KEY` trong **Project Settings → Environment Variables** trên Vercel.
-3. Mỗi lần merge PR vào `main`, Vercel tự động deploy bản mới nhất.
+1. Kết nối repo đội trên [Vercel](https://vercel.com) (Framework Preset: **Next.js**, Node 22).
+2. Trong **Project Settings → Environment Variables**, nhập **mọi biến** trong `.env.example` với giá trị thật (xem Tài liệu 1 mục d7 & g4 để lấy khóa). Đặt `USE_MOCK=true` và `NEXT_PUBLIC_UI_MOCK=true` cho lần deploy đầu.
+3. Bấm **Deploy**, chép link Vercel dán vào `NEXT_PUBLIC_APP_URL` rồi **Redeploy** (bot dùng link này để gửi `/tasks/{id}`).
+4. Gắn webhook Zalo tới `https://<link-vercel>/api/zalo/webhook` theo [Tài liệu 2-Dũng, Prompt 6](docs/CrowFlow-TaiLieu2-Dung.md) (có `ZALO_WEBHOOK_SECRET`).
+5. Sau khi phần Sheet của Kiên merge, đổi `USE_MOCK=false` (và `NEXT_PUBLIC_UI_MOCK=false` khi API sẵn sàng) rồi Redeploy.
+6. Mỗi lần merge PR vào `main`, Vercel tự động deploy bản mới nhất.
 
 ## 4. Quy tắc làm việc & Vibe Coding
 
-- Đọc [đề chính thức](https://github.com/ITSC-PRJ/itsc-solutions-event/blob/main/docs/project-brief.md) và điền [docs/design.md](docs/design.md) trước khi chia Issue song song.
-- **Không push thẳng lên `main`**. Nhánh dùng `feature/<ten-tinh-nang>` hoặc `fix/<ten-loi>`.
-- Mỗi thành viên cần **tối thiểu 2 PR hợp lệ** được merge vào `main` với review chéo của đồng đội.
-- Khi dùng AI vibe code: AI tự đọc [AGENTS.md](AGENTS.md) và [docs/design.md](docs/design.md). Tác giả bắt buộc đọc `git diff`, chạy thử luồng chính + lỗi, và giải thích được code trước khi merge.
+- Đọc [đề chính thức](https://github.com/ITSC-PRJ/itsc-solutions-event/blob/main/docs/project-brief.md), [Tài liệu 1](docs/CrowFlow-TaiLieu1-TongQuyTrinh.md) và điền [docs/design.md](docs/design.md) trước khi chia Issue song song.
+- **Không push thẳng lên `main`**. Nhánh làm việc theo tên người (`dung`, `huy`, `duyen`, `kien`); nhánh PR dùng `feature/<ten-tinh-nang>` hoặc `fix/<ten-loi>`, commit `feat:/fix:/docs:/test:/chore:`. Chi tiết: [CONTRIBUTING.md](CONTRIBUTING.md) và [Tài liệu 1 mục h](docs/CrowFlow-TaiLieu1-TongQuyTrinh.md).
+- Mỗi thành viên cần **tối thiểu 2 PR hợp lệ** được merge vào `main` với review chéo của đồng đội; PR ghi `Closes #...` và đề xuất **Squash and merge**.
+- Khi dùng AI vibe code: AI tự đọc [AGENTS.md](AGENTS.md), [docs/design.md](docs/design.md), [Tài liệu 1](docs/CrowFlow-TaiLieu1-TongQuyTrinh.md) và Tài liệu 2 của mình. Tác giả bắt buộc đọc `git diff`, chạy thử luồng chính + lỗi, và giải thích được code trước khi merge.
 - Tài liệu chi tiết: [Quy trình GitHub](https://github.com/ITSC-PRJ/itsc-solutions-event/blob/main/docs/github-workflow.md) · [Playbook 4 thành viên](https://github.com/ITSC-PRJ/itsc-solutions-event/blob/main/docs/team-playbook.md) · [Bảng tiến độ](docs/team-progress.md).
 
 ---
