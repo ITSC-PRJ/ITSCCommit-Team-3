@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, ArrowRight, Shield, User as UserIcon, Sun, Moon } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Sun, Moon } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
-import { CLUB_POSITIONS, type DemoRolePreset } from '@/components/crowflow/types';
+import { CLUB_POSITIONS } from '@/components/crowflow/types';
 import { AuthOwlPeekHands, AuthOwlPeekHead } from '@/components/auth/AuthOwlPeek';
 import { CrowFlowWordmark } from '@/components/ui/CrowFlowWordmark';
 import { Button } from '@/components/ui/CrowButton';
@@ -17,13 +17,13 @@ interface AuthCardProps {
 
 export function AuthCard({ initialMode }: AuthCardProps) {
   const router = useRouter();
-  const { login, loginDemo, register, theme, toggleTheme } = useAppStore();
+  const { login, register, theme, toggleTheme } = useAppStore();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [showPwd, setShowPwd] = useState(false);
 
-  const [loginEmail, setLoginEmail] = useState('khoa.nguyen@itsc.edu.vn');
-  const [loginPassword, setLoginPassword] = useState('itsc2026');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
   const [regName, setRegName] = useState('');
@@ -79,11 +79,6 @@ export function AuthCard({ initialMode }: AuthCardProps) {
       setRegError(res.error ?? 'Không thể đăng ký');
       return;
     }
-    router.push('/');
-  };
-
-  const handleDemo = (preset: DemoRolePreset = 'admin') => {
-    loginDemo(preset);
     router.push('/');
   };
 
@@ -339,40 +334,6 @@ export function AuthCard({ initialMode }: AuthCardProps) {
               </Button>
             </form>
           )}
-
-          <div className="mt-6 border-t border-hairline pt-5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="w-full"
-              onClick={() => handleDemo('admin')}
-            >
-              Đăng nhập nhanh (Demo)
-            </Button>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleDemo('admin')}
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-hairline bg-raised text-xs text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
-              >
-                <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
-                Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemo('member')}
-                className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-hairline bg-raised text-xs text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
-              >
-                <UserIcon className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
-                Member
-              </button>
-            </div>
-            <p className="mt-3 text-center text-xs text-ink-muted">
-              Dữ liệu lưu cục bộ trên trình duyệt · mật khẩu mẫu:{' '}
-              <code className="font-mono text-ink-secondary">itsc2026</code>
-            </p>
-          </div>
         </div>
         </div>
 

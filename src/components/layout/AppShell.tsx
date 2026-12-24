@@ -4,7 +4,6 @@ import React, { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
 import { AmbientBackdrop } from './AmbientBackdrop';
 import { Navbar } from './Navbar';
-import { DemoRoleSwitcher } from './DemoRoleSwitcher';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useAppStore } from '@/components/crowflow/store';
 
@@ -43,7 +42,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </main>
-      {!isAuthPage && <DemoRoleSwitcher />}
       <ToastContainer />
     </div>
   );
