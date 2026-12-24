@@ -22,7 +22,7 @@ import { createInitialSeed } from './mock-data';
 import { applyTaskEditWithHighlights, parseChecklistMarkdown, type TaskEditPayload } from './diff';
 import { calculateProjectProgress, generateZaloCode, uid } from './utils';
 
-const STORAGE_KEY = 'crowflow_itsc_state_v2';
+const STORAGE_KEY = 'crowflow_itsc_state_v3';
 
 const AVATAR_COLORS = [
   '#5B5BD6',
