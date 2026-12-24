@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LogOut, Moon, Plus, Settings, Sun } from "lucide-react";
+import { Home, LogOut, MessageSquare, Moon, Settings, Shield, Sun } from "lucide-react";
 import type { User } from "@/contracts/types";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/ThemeContext";
@@ -87,8 +87,8 @@ function DockBar({ items, placement }: { items: NavItem[]; placement: "top" | "b
               className={cn(
                 "ease-calm relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full transition-colors duration-150",
                 isBottom
-                  ? "min-h-12 min-w-14 flex-col gap-1 px-3 py-1.5 text-[11px] font-medium leading-none"
-                  : "h-9 flex-row gap-1.5 px-3 text-xs font-medium",
+                  ? "min-h-12 min-w-11 flex-col gap-1 px-2 sm:px-3 py-1.5 text-[11px] font-medium leading-none"
+                  : "h-9 flex-row gap-1 xl:gap-1.5 px-2 xl:px-2.5 text-xs font-medium",
                 item.active ? "text-accent-brand" : "text-ink-secondary hover:text-ink-primary",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]"
               )}
@@ -149,16 +149,23 @@ export function Header({ user, onLogout }: HeaderProps) {
         label: "Trang chủ",
         icon: Home,
         href: "/",
-        active: pathname === "/" || (pathname.startsWith("/tasks/") && pathname !== "/tasks/new"),
+        active: pathname === "/" || pathname.startsWith("/tasks/"),
+      },
+      {
+        id: "messages",
+        label: "Tin nhắn",
+        icon: MessageSquare,
+        href: "/messages",
+        active: pathname.startsWith("/messages"),
       },
     ];
     if (user?.role === "admin") {
       list.push({
-        id: "new-task",
-        label: "Tạo task",
-        icon: Plus,
-        href: "/tasks/new",
-        active: pathname === "/tasks/new",
+        id: "admin",
+        label: "Quản lý",
+        icon: Shield,
+        href: "/admin",
+        active: pathname.startsWith("/admin"),
       });
     }
     list.push({
