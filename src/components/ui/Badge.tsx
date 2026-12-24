@@ -1,104 +1,137 @@
-"use client";
+'use client';
 
-import React, { useState } from "react";
-import Image from "next/image";
-import { AlertTriangle, Check, CheckCircle2, CircleDashed, Clock, Copy, Eye } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { Role, TaskStatus } from "@/contracts/types";
-import { useTheme } from "@/components/ThemeContext";
-import { isSafeHttpUrl } from "@/components/profilePrefs";
+import React, { useState } from 'react';
+import { Check, Copy, AlertTriangle, CheckCircle2, Clock, CircleDashed } from 'lucide-react';
+import { cn } from '@/components/crowflow/utils';
+import { useAppStore } from '@/components/crowflow/store';
+import type { ProjectStatus, ReportStatus, SystemRole, TaskStatus } from '@/components/crowflow/types';
 
-export function TaskStatusBadge({
-  status,
-  overdue = false,
-}: {
-  status: TaskStatus;
-  overdue?: boolean;
-}) {
-  if (overdue && status !== "Hoàn thành") {
+export function ProjectStatusBadge({ status, overdue }: { status: ProjectStatus; overdue?: boolean }) {
+  if (status === 'completed') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-[#dc2626]/35 bg-[#dc2626]/12 px-2 py-1 text-xs font-medium text-[#991b1b] dark:border-[#e5484d]/40 dark:bg-[#e5484d]/16 dark:text-[#fca5a5]">
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-raised border border-[var(--border-strong)] px-2 py-1 text-xs font-medium text-ink-primary">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.5} />
+        Hoàn thành
+      </span>
+    );
+  }
+  if (overdue) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-accent border border-accent px-2 py-1 text-xs font-medium text-white dark:text-[#0b0d14]">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
         Quá hạn
       </span>
     );
   }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
+      <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+      Đang thực hiện
+    </span>
+  );
+}
 
-  if (status === "Hoàn thành") {
+export function TaskStatusBadge({ status }: { status: TaskStatus }) {
+  if (status === 'completed') {
     return (
-      <span className="border-strong-token bg-raised text-ink-primary inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
-        <CheckCircle2 className="text-accent-brand h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-raised border border-[var(--border-strong)] px-2 py-1 text-xs font-medium text-ink-primary">
+        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.5} />
         Hoàn thành
       </span>
     );
   }
-
-  if (status === "Chờ kiểm tra") {
+  if (status === 'in_progress') {
     return (
-      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
-        <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-        Chờ kiểm tra
-      </span>
-    );
-  }
-
-  if (status === "Đang làm") {
-    return (
-      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
         <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
         Đang làm
       </span>
     );
   }
-
   return (
-    <span className="border-hairline bg-raised text-ink-secondary inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-raised border border-hairline px-2 py-1 text-xs font-medium text-ink-secondary">
       <CircleDashed className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-      Đã giao
+      Chưa làm
     </span>
   );
 }
 
-export function RoleBadge({ role }: { role: Role }) {
-  if (role === "admin") {
+export function ReportStatusBadge({ status }: { status: ReportStatus }) {
+  if (status === 'approved') {
     return (
-      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium">
+      <span className="inline-flex items-center rounded-md bg-raised border border-[var(--border-strong)] px-2 py-1 text-xs font-medium text-ink-primary">
+        Đã duyệt
+      </span>
+    );
+  }
+  if (status === 'needs_revision') {
+    return (
+      <span className="inline-flex items-center rounded-md bg-accent border border-accent px-2 py-1 text-xs font-medium text-white dark:text-[#0b0d14]">
+        Cần bổ sung
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
+      Chờ duyệt
+    </span>
+  );
+}
+
+export function RoleBadge({ role }: { role: SystemRole }) {
+  if (role === 'admin') {
+    return (
+      <span className="inline-flex items-center rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
         Admin
       </span>
     );
   }
   return (
-    <span className="border-hairline bg-raised text-ink-secondary inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium">
+    <span className="inline-flex items-center rounded-md bg-raised border border-hairline px-2 py-1 text-xs font-medium text-ink-secondary">
       Member
     </span>
   );
 }
 
-export function TaskCodeChip({
-  id,
+export function UpdatedBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md bg-[#16a34a]/10 dark:bg-[#4cc38a]/14 border border-[#16a34a]/25 dark:border-[#4cc38a]/30 px-2 py-1 text-xs font-medium text-[#15803d] dark:text-[#7edba9]',
+        className
+      )}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-[#16a34a] dark:bg-[#4cc38a]" aria-hidden="true" />
+      Mới cập nhật
+    </span>
+  );
+}
+
+export function ProjectCodeChip({
   code,
   className,
+  showHint = false,
 }: {
-  id: number;
-  code?: string;
+  code: string;
   className?: string;
+  showHint?: boolean;
 }) {
-  const { addToast } = useTheme();
+  const { addToast } = useAppStore();
   const [copied, setCopied] = useState(false);
-  const label = code?.trim() ? code.trim().toUpperCase() : `#${id}`;
 
   const handleCopy = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     try {
-      await navigator.clipboard.writeText(label);
+      await navigator.clipboard.writeText(code);
     } catch {
       // Clipboard fallback ignored gracefully
     }
     setCopied(true);
     addToast({
-      title: `Đã sao chép mã ${label}`,
-      variant: "success",
+      title: `Đã sao chép mã ${code}`,
+      description: 'Dán vào Zalo Bot để tra cứu hoặc cập nhật dự án',
+      variant: 'success',
     });
     window.setTimeout(() => setCopied(false), 1800);
   };
@@ -107,67 +140,61 @@ export function TaskCodeChip({
     <button
       type="button"
       onClick={handleCopy}
-      title={`Sao chép mã ${label}`}
-      aria-label={`Sao chép mã công việc ${label}`}
+      title={`Sao chép mã ${code} cho Zalo Bot`}
+      aria-label={`Sao chép mã dự án ${code}`}
       className={cn(
-        "keycap-code ease-calm inline-flex h-8 sm:h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 sm:px-2 font-mono text-xs font-medium tabular-nums text-ink-primary",
-        "hover:border-strong-token transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]",
+        'keycap-code inline-flex h-9 sm:h-7 items-center gap-1.5 rounded-md px-2.5 sm:px-2 font-mono text-xs font-medium text-ink-primary tabular-nums cursor-pointer',
+        'transition-[background-color,border-color,transform] duration-150 ease-calm hover:border-[var(--border-strong)] active:scale-[0.98]',
         className
       )}
     >
-      <span>{label}</span>
+      <span>{code}</span>
       {copied ? (
-        <Check className="text-accent-brand h-3.5 w-3.5" strokeWidth={1.5} />
+        <Check className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} />
       ) : (
         <Copy className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.5} />
       )}
+      {showHint && <span className="font-sans text-xs font-normal text-ink-muted">Zalo Bot</span>}
     </button>
   );
 }
 
 export function Avatar({
   name,
-  color = "#5B5BD6",
+  color,
   avatarUrl,
-  size = "md",
+  size = 'md',
   className,
 }: {
   name: string;
-  color?: string;
+  color: string;
   avatarUrl?: string;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const initials =
     parts.length === 0
-      ? "CF"
+      ? 'CF'
       : parts.length === 1
       ? parts[0].slice(0, 2).toUpperCase()
       : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 
   const sizeMap = {
-    xs: { cls: "h-6 w-6 text-[11px]", px: 24 },
-    sm: { cls: "h-7 w-7 text-[11px]", px: 28 },
-    md: { cls: "h-9 w-9 text-xs", px: 36 },
-    lg: { cls: "h-12 w-12 text-sm", px: 48 },
+    xs: 'h-6 w-6 text-[11px]',
+    sm: 'h-7 w-7 text-[11px]',
+    md: 'h-9 w-9 text-xs',
+    lg: 'h-12 w-12 text-sm',
   };
 
-  const validUrl = avatarUrl && isSafeHttpUrl(avatarUrl) && !imgFailed ? avatarUrl.trim() : "";
-
-  if (validUrl) {
+  if (avatarUrl) {
     return (
-      <Image
-        src={validUrl}
+      <img
+        src={avatarUrl}
         alt={name}
-        width={sizeMap[size].px}
-        height={sizeMap[size].px}
-        unoptimized
-        onError={() => setImgFailed(true)}
         className={cn(
-          "border-hairline shrink-0 rounded-full border object-cover",
-          sizeMap[size].cls,
+          'rounded-full object-cover border border-hairline shrink-0',
+          sizeMap[size],
           className
         )}
       />
@@ -178,8 +205,8 @@ export function Avatar({
     <span
       title={name}
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full font-medium text-white ring-1 ring-white/15",
-        sizeMap[size].cls,
+        'inline-flex items-center justify-center rounded-full font-medium text-white shrink-0 select-none ring-1 ring-white/10',
+        sizeMap[size],
         className
       )}
       style={{ backgroundColor: color }}

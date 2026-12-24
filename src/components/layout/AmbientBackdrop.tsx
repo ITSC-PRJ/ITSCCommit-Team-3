@@ -1,19 +1,20 @@
-"use client";
+'use client';
 
-import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
 /**
- * Quiet cosmic backdrop, cursor glow, subtle violet particle trail, and bidirectional scroll reveal.
+ * Global cursor-following ambient light glow, glowing particle trail, and scroll reveal for cards/sections inside <main>.
  */
 export function AmbientBackdrop() {
   const glowRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pathname = usePathname();
 
+  // Cursor-following light glow (GPU transform/gradient vars, zero React re-renders)
   useEffect(() => {
     const el = glowRef.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     let raf = 0;
     let x = 0;
@@ -22,16 +23,16 @@ export function AmbientBackdrop() {
 
     const flush = () => {
       raf = 0;
-      el.style.setProperty("--cx", `${x}px`);
-      el.style.setProperty("--cy", `${y}px`);
+      el.style.setProperty('--cx', `${x}px`);
+      el.style.setProperty('--cy', `${y}px`);
       if (!visible) {
         visible = true;
-        el.style.opacity = "1";
+        el.style.opacity = '1';
       }
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === 'touch') return;
       x = e.clientX;
       y = e.clientY;
       if (!raf) raf = requestAnimationFrame(flush);
@@ -39,29 +40,30 @@ export function AmbientBackdrop() {
 
     const onLeave = () => {
       visible = false;
-      el.style.opacity = "0";
+      el.style.opacity = '0';
     };
 
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
     return () => {
       if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
     };
   }, []);
 
+  // Subtle glowing particle trail following fine pointers (canvas pauses when idle)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (
       !canvas ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !window.matchMedia("(pointer: fine)").matches
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !window.matchMedia('(pointer: fine)').matches
     ) {
       return;
     }
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     type Particle = {
@@ -92,9 +94,9 @@ export function AmbientBackdrop() {
     const draw = () => {
       raf = 0;
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      const isDark = document.documentElement.classList.contains("dark");
-      const rgb = isDark ? "167, 145, 255" : "78, 52, 184";
-      const maxAlpha = isDark ? 0.65 : 0.4;
+      const isDark = document.documentElement.classList.contains('dark');
+      const rgb = isDark ? '167, 145, 255' : '99, 71, 214';
+      const maxAlpha = isDark ? 0.65 : 0.45;
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -112,11 +114,13 @@ export function AmbientBackdrop() {
         const alpha = p.life * maxAlpha;
         const glowR = p.r * 3.2;
 
+        // Soft outer halo (cheaper than shadowBlur)
         ctx.beginPath();
         ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.22})`;
         ctx.fill();
 
+        // Luminous inner core
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r * (0.5 + 0.5 * p.life), 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
@@ -129,7 +133,7 @@ export function AmbientBackdrop() {
     };
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === 'touch') return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       if (Math.hypot(dx, dy) < 8) return;
@@ -156,18 +160,19 @@ export function AmbientBackdrop() {
     };
 
     resize();
-    window.addEventListener("resize", resize);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener('resize', resize);
+    window.addEventListener('pointermove', onMove, { passive: true });
     return () => {
       if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onMove);
     };
   }, []);
 
+  // Scroll-triggered reveal & disappear for cards & sections inside <main>
   useEffect(() => {
-    const main = document.querySelector("main");
-    if (!main || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const main = document.querySelector('main');
+    if (!main || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const seen = new WeakSet<Element>();
     const io = new IntersectionObserver(
@@ -176,32 +181,32 @@ export function AmbientBackdrop() {
         for (const entry of entries) {
           const target = entry.target as HTMLElement;
           if (entry.isIntersecting) {
-            target.style.transitionDelay = batchIdx > 0 ? `${Math.min(batchIdx * 45, 180)}ms` : "";
-            target.classList.remove("reveal-pending", "reveal-out-up");
-            target.classList.add("reveal-in");
+            target.style.transitionDelay = batchIdx > 0 ? `${Math.min(batchIdx * 45, 180)}ms` : '';
+            target.classList.remove('reveal-pending', 'reveal-out-up');
+            target.classList.add('reveal-in');
             batchIdx++;
           } else {
-            target.style.transitionDelay = "";
-            target.classList.remove("reveal-in");
+            target.style.transitionDelay = '';
+            target.classList.remove('reveal-in');
             if (entry.boundingClientRect.top < 0) {
-              target.classList.remove("reveal-pending");
-              target.classList.add("reveal-out-up");
+              target.classList.remove('reveal-pending');
+              target.classList.add('reveal-out-up');
             } else {
-              target.classList.remove("reveal-out-up");
-              target.classList.add("reveal-pending");
+              target.classList.remove('reveal-out-up');
+              target.classList.add('reveal-pending');
             }
           }
         }
       },
-      { threshold: 0.02, rootMargin: "0px" }
+      { threshold: 0.02, rootMargin: '0px' }
     );
 
     const register = (root: ParentNode) => {
-      const nodes = root.querySelectorAll<HTMLElement>(".soft-card, section");
+      const nodes = root.querySelectorAll<HTMLElement>('.soft-card, section');
       nodes.forEach((node) => {
         if (seen.has(node) || node.closest('[role="dialog"], [role="menu"]')) return;
         seen.add(node);
-        node.classList.add("reveal-pending");
+        node.classList.add('reveal-pending');
         io.observe(node);
       });
     };
@@ -212,13 +217,9 @@ export function AmbientBackdrop() {
       for (const m of mutations) {
         m.addedNodes.forEach((n) => {
           if (!(n instanceof HTMLElement)) return;
-          if (
-            n.matches(".soft-card, section") &&
-            !seen.has(n) &&
-            !n.closest('[role="dialog"], [role="menu"]')
-          ) {
+          if (n.matches('.soft-card, section') && !seen.has(n) && !n.closest('[role="dialog"], [role="menu"]')) {
             seen.add(n);
-            n.classList.add("reveal-pending");
+            n.classList.add('reveal-pending');
             io.observe(n);
           }
           register(n);
@@ -235,41 +236,48 @@ export function AmbientBackdrop() {
 
   return (
     <>
+      {/* Cosmic deep-violet nebula wash matching the ITSC poster */}
       <div
         aria-hidden="true"
-        className="cosmic-nebula pointer-events-none fixed inset-0 z-0 select-none"
+        className="cosmic-nebula fixed inset-0 pointer-events-none select-none z-0"
       />
+
+      {/* Quiet cosmic grid, 2 subtle orbital arcs & 3 faint nodes */}
       <svg
         aria-hidden="true"
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
-        className="pointer-events-none fixed inset-0 z-0 h-full w-full select-none"
+        className="fixed inset-0 h-full w-full pointer-events-none select-none z-0"
       >
         <defs>
           <pattern id="cosmic-grid" width="120" height="120" patternUnits="userSpaceOnUse">
             <path d="M 120 0 L 0 0 0 120" fill="none" stroke="var(--cosmic-line)" strokeWidth="1" />
           </pattern>
         </defs>
+
         <rect width="1440" height="900" fill="url(#cosmic-grid)" />
+
         <g fill="none" stroke="var(--cosmic-orbit)" strokeWidth="1">
           <ellipse cx="720" cy="460" rx="680" ry="220" transform="rotate(-16 720 460)" />
           <ellipse cx="740" cy="480" rx="560" ry="170" transform="rotate(10 740 480)" opacity="0.7" />
         </g>
+
         <g fill="var(--cosmic-node)">
           <circle cx="242" cy="306" r="2" opacity="0.8" />
           <circle cx="1186" cy="318" r="2" opacity="0.7" />
           <circle cx="964" cy="632" r="2" opacity="0.65" />
         </g>
       </svg>
+
       <div
         ref={glowRef}
         aria-hidden="true"
-        className="cursor-glow pointer-events-none fixed inset-0 z-0 select-none opacity-0 transition-opacity duration-300"
+        className="cursor-glow fixed inset-0 pointer-events-none select-none z-0 opacity-0 transition-opacity duration-300"
       />
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[15] select-none"
+        className="fixed inset-0 pointer-events-none select-none z-[15]"
       />
     </>
   );

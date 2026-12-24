@@ -1,61 +1,42 @@
-"use client";
+'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from "lucide-react";
-import type { Task } from "@/contracts/types";
-import { cn } from "@/lib/utils";
-import { toDateKey } from "@/components/profilePrefs";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import type { Project } from '@/components/crowflow/types';
+import { cn, toDateKey } from '@/components/crowflow/utils';
 
 export interface DateFilterValue {
-  mode: "single" | "range";
+  mode: 'single' | 'range';
   start: string | null;
   end: string | null;
-  preset?: "today" | "next7" | "overdue" | null;
+  preset?: 'today' | 'next7' | 'overdue' | null;
 }
 
 interface CalendarFilterProps {
-  tasks: Task[];
+  projects: Project[];
   value: DateFilterValue;
   onChange: (next: DateFilterValue) => void;
 }
 
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const MONTH_NAMES = [
-  "Tháng 1",
-  "Tháng 2",
-  "Tháng 3",
-  "Tháng 4",
-  "Tháng 5",
-  "Tháng 6",
-  "Tháng 7",
-  "Tháng 8",
-  "Tháng 9",
-  "Tháng 10",
-  "Tháng 11",
-  "Tháng 12",
+  'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6',
+  'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12',
 ];
 
 function formatShortVN(key: string): string {
-  const [y, m, d] = key.split("-");
+  const [y, m, d] = key.split('-');
   return `${d}/${m}/${y}`;
 }
 
-export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) {
+export function CalendarFilter({ projects, value, onChange }: CalendarFilterProps) {
   const [open, setOpen] = useState(false);
   const [viewDate, setViewDate] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  const [nowMs, setNowMs] = useState(0);
-  const [todayKey, setTodayKey] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const now = new Date();
-    setNowMs(now.getTime());
-    setTodayKey(toDateKey(now));
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -65,26 +46,27 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
 
   const dotsByDate = useMemo(() => {
     const map = new Map<string, { active: number; completed: number; overdue: number }>();
-    for (const t of tasks) {
-      const d = new Date(t.deadline);
+    const nowMs = Date.now();
+    for (const p of projects) {
+      const d = new Date(p.deadline);
       if (Number.isNaN(d.getTime())) continue;
       const key = toDateKey(d);
       const curr = map.get(key) ?? { active: 0, completed: 0, overdue: 0 };
-      if (t.status === "Hoàn thành") {
+      if (p.status === 'completed') {
         curr.completed++;
-      } else if (nowMs > 0 && d.getTime() < nowMs) {
+      } else if (d.getTime() < nowMs) {
         curr.overdue++;
       } else {
         curr.active++;
@@ -92,7 +74,7 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
       map.set(key, curr);
     }
     return map;
-  }, [tasks, nowMs]);
+  }, [projects]);
 
   const calendarCells = useMemo(() => {
     const year = viewDate.getFullYear();
@@ -120,44 +102,45 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
   }, [viewDate]);
 
   const hasFilter = Boolean(value.start || value.end || value.preset);
+  const todayKey = toDateKey(new Date());
 
   const triggerLabel = useMemo(() => {
-    if (value.preset === "today") return "Hôm nay";
-    if (value.preset === "next7") return "7 ngày tới";
-    if (value.preset === "overdue") return "Quá hạn";
-    if (value.start && value.end && value.mode === "range") {
+    if (value.preset === 'today') return 'Hôm nay';
+    if (value.preset === 'next7') return '7 ngày tới';
+    if (value.preset === 'overdue') return 'Quá hạn';
+    if (value.start && value.end && value.mode === 'range') {
       return `${formatShortVN(value.start)} – ${formatShortVN(value.end)}`;
     }
     if (value.start) return formatShortVN(value.start);
-    return "Lọc deadline";
+    return 'Lọc deadline';
   }, [value]);
 
   const handleDayClick = (key: string) => {
-    if (value.mode === "single") {
-      onChange({ mode: "single", start: key, end: null, preset: null });
+    if (value.mode === 'single') {
+      onChange({ mode: 'single', start: key, end: null, preset: null });
       return;
     }
     if (!value.start || (value.start && value.end)) {
-      onChange({ mode: "range", start: key, end: null, preset: null });
+      onChange({ mode: 'range', start: key, end: null, preset: null });
       return;
     }
     if (key < value.start) {
-      onChange({ mode: "range", start: key, end: value.start, preset: null });
+      onChange({ mode: 'range', start: key, end: value.start, preset: null });
     } else {
-      onChange({ mode: "range", start: value.start, end: key, preset: null });
+      onChange({ mode: 'range', start: value.start, end: key, preset: null });
     }
   };
 
-  const applyPreset = (preset: "today" | "next7" | "overdue") => {
+  const applyPreset = (preset: 'today' | 'next7' | 'overdue') => {
     const now = new Date();
-    if (preset === "today") {
+    if (preset === 'today') {
       const k = toDateKey(now);
-      onChange({ mode: "single", start: k, end: null, preset: "today" });
-    } else if (preset === "next7") {
+      onChange({ mode: 'single', start: k, end: null, preset: 'today' });
+    } else if (preset === 'next7') {
       const end = new Date(now.getTime() + 7 * 86400000);
-      onChange({ mode: "range", start: toDateKey(now), end: toDateKey(end), preset: "next7" });
+      onChange({ mode: 'range', start: toDateKey(now), end: toDateKey(end), preset: 'next7' });
     } else {
-      onChange({ mode: "single", start: null, end: null, preset: "overdue" });
+      onChange({ mode: 'single', start: null, end: null, preset: 'overdue' });
     }
     setOpen(false);
   };
@@ -176,13 +159,13 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
           aria-expanded={open}
           aria-haspopup="dialog"
           className={cn(
-            "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border px-3 text-sm font-medium transition-colors duration-150",
+            'inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap',
             hasFilter
-              ? "active-step"
-              : "bg-card-solid border-hairline text-ink-secondary hover:border-strong-token hover:text-ink-primary"
+              ? 'active-step'
+              : 'bg-card border-hairline text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)]'
           )}
         >
-          <CalendarIcon className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
+          <CalendarIcon className="h-4 w-4 text-ink-muted shrink-0" strokeWidth={1.5} />
           <span className="tabular-nums">{triggerLabel}</span>
         </button>
         {hasFilter && (
@@ -190,7 +173,7 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
             type="button"
             onClick={clearFilter}
             aria-label="Xóa bộ lọc lịch"
-            className="bg-card-solid border-hairline hover:border-strong-token inline-flex h-10 w-10 items-center justify-center rounded-lg border text-ink-muted transition-colors hover:text-ink-primary"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -200,20 +183,21 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
       {open && (
         <div
           role="dialog"
-          aria-label="Lọc công việc theo lịch deadline"
-          className="floating-panel absolute right-0 z-50 mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-2xl p-4"
+          aria-label="Lọc dự án theo lịch deadline"
+          className="absolute right-0 mt-2 z-50 w-[320px] max-w-[calc(100vw-2rem)] floating-panel rounded-2xl p-4"
+          style={{ backgroundColor: 'var(--bg-card)' }}
         >
-          <div className="bg-raised border-hairline mb-3 grid grid-cols-2 gap-1 rounded-xl border p-1">
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-raised border border-hairline p-1">
             <button
               type="button"
               onClick={() =>
-                onChange({ mode: "single", start: null, end: null, preset: null })
+                onChange({ mode: 'single', start: null, end: null, preset: null })
               }
               className={cn(
-                "h-8 rounded-lg text-xs font-medium transition-colors",
-                value.mode === "single"
-                  ? "bg-card-solid border-strong-token border text-ink-primary"
-                  : "text-ink-secondary hover:text-ink-primary"
+                'h-8 rounded-lg text-xs font-medium transition-colors',
+                value.mode === 'single'
+                  ? 'bg-card text-ink-primary border border-[var(--border-strong)]'
+                  : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
               Một ngày
@@ -221,13 +205,13 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
             <button
               type="button"
               onClick={() =>
-                onChange({ mode: "range", start: null, end: null, preset: null })
+                onChange({ mode: 'range', start: null, end: null, preset: null })
               }
               className={cn(
-                "h-8 rounded-lg text-xs font-medium transition-colors",
-                value.mode === "range"
-                  ? "bg-card-solid border-strong-token border text-ink-primary"
-                  : "text-ink-secondary hover:text-ink-primary"
+                'h-8 rounded-lg text-xs font-medium transition-colors',
+                value.mode === 'range'
+                  ? 'bg-card text-ink-primary border border-[var(--border-strong)]'
+                  : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
               Khoảng ngày
@@ -237,9 +221,9 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
           <div className="mb-3 flex flex-wrap gap-2">
             {(
               [
-                { id: "today", label: "Hôm nay" },
-                { id: "next7", label: "7 ngày tới" },
-                { id: "overdue", label: "Quá hạn" },
+                { id: 'today', label: 'Hôm nay' },
+                { id: 'next7', label: '7 ngày tới' },
+                { id: 'overdue', label: 'Quá hạn' },
               ] as const
             ).map((preset) => (
               <button
@@ -247,10 +231,10 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
                 type="button"
                 onClick={() => applyPreset(preset.id)}
                 className={cn(
-                  "h-7 rounded-md border px-2 text-xs font-medium transition-colors",
+                  'h-7 rounded-md border px-2 text-xs font-medium transition-colors',
                   value.preset === preset.id
-                    ? "active-step"
-                    : "border-hairline bg-raised text-ink-secondary hover:text-ink-primary"
+                    ? 'active-step'
+                    : 'border-hairline bg-raised/60 text-ink-secondary hover:text-ink-primary'
                 )}
               >
                 {preset.label}
@@ -265,11 +249,11 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
                 setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))
               }
               aria-label="Tháng trước"
-              className="hover:bg-raised inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:text-ink-primary"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
             </button>
-            <span className="text-sm font-medium tabular-nums text-ink-primary">
+            <span className="text-sm font-medium text-ink-primary tabular-nums">
               {MONTH_NAMES[viewDate.getMonth()]} {viewDate.getFullYear()}
             </span>
             <button
@@ -278,7 +262,7 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
                 setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))
               }
               aria-label="Tháng sau"
-              className="hover:bg-raised inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:text-ink-primary"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
             >
               <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -298,12 +282,12 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
               const isStart = value.start === cell.key;
               const isEnd = value.end === cell.key;
               const inRange =
-                value.mode === "range" &&
+                value.mode === 'range' &&
                 value.start &&
                 value.end &&
                 cell.key > value.start &&
                 cell.key < value.end;
-              const isToday = Boolean(todayKey) && cell.key === todayKey;
+              const isToday = cell.key === todayKey;
 
               return (
                 <button
@@ -311,43 +295,28 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
                   type="button"
                   onClick={() => handleDayClick(cell.key)}
                   className={cn(
-                    "relative flex h-9 flex-col items-center justify-center rounded-lg text-xs tabular-nums transition-colors",
-                    !cell.currentMonth && "opacity-35",
+                    'relative flex h-9 flex-col items-center justify-center rounded-lg text-xs tabular-nums transition-colors',
+                    !cell.currentMonth && 'opacity-35',
                     isStart || isEnd
-                      ? "btn-primary font-medium"
+                      ? 'btn-primary font-medium'
                       : inRange
-                      ? "bg-accent-soft text-ink-primary"
+                      ? 'bg-accent-soft text-ink-primary'
                       : isToday
-                      ? "border-accent-token bg-raised border font-medium text-ink-primary"
-                      : "hover:bg-raised text-ink-secondary hover:text-ink-primary"
+                      ? 'border border-[var(--accent-border)] bg-raised text-ink-primary font-medium'
+                      : 'text-ink-secondary hover:bg-raised hover:text-ink-primary'
                   )}
                 >
                   <span>{cell.day}</span>
                   {dots && (
                     <span className="mt-0.5 flex items-center gap-0.5">
                       {dots.overdue > 0 && (
-                        <span
-                          className={cn(
-                            "h-1 w-1 rounded-full",
-                            isStart || isEnd ? "bg-current" : "bg-[#dc2626] dark:bg-[#e5484d]"
-                          )}
-                        />
+                        <span className={cn('h-1 w-1 rounded-full', isStart || isEnd ? 'bg-current' : 'bg-accent')} />
                       )}
                       {dots.active > 0 && (
-                        <span
-                          className={cn(
-                            "h-1 w-1 rounded-full",
-                            isStart || isEnd ? "bg-current" : "bg-accent-brand opacity-70"
-                          )}
-                        />
+                        <span className={cn('h-1 w-1 rounded-full', isStart || isEnd ? 'bg-current' : 'bg-accent opacity-55')} />
                       )}
                       {dots.completed > 0 && (
-                        <span
-                          className={cn(
-                            "h-1 w-1 rounded-full",
-                            isStart || isEnd ? "bg-current" : "bg-[var(--text-muted)] opacity-60"
-                          )}
-                        />
+                        <span className={cn('h-1 w-1 rounded-full', isStart || isEnd ? 'bg-current' : 'bg-[var(--text-muted)] opacity-60')} />
                       )}
                     </span>
                   )}
@@ -356,15 +325,15 @@ export function CalendarFilter({ tasks, value, onChange }: CalendarFilterProps) 
             })}
           </div>
 
-          <div className="border-hairline mt-3 flex items-center justify-between border-t pt-3 text-xs text-ink-muted">
+          <div className="mt-3 flex items-center justify-between border-t border-hairline pt-3 text-xs text-ink-muted">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#dc2626] dark:bg-[#e5484d]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
                 Quá hạn
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="bg-accent-brand h-1.5 w-1.5 rounded-full opacity-70" />
-                Đang mở
+                <span className="h-1.5 w-1.5 rounded-full bg-accent opacity-55" />
+                Đang làm
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-muted)] opacity-60" />

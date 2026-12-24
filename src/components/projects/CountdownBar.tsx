@@ -1,9 +1,8 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Timer } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { formatDeadlineVN, getDeadlineUrgency } from "@/components/profilePrefs";
+import React, { useEffect, useState } from 'react';
+import { Timer, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { cn, formatDateTimeVN, getDeadlineUrgency } from '@/components/crowflow/utils';
 
 interface CountdownBarProps {
   deadlineISO: string;
@@ -22,9 +21,9 @@ function splitDuration(ms: number) {
   const seconds = totalSec % 60;
   return {
     days,
-    hours: String(hours).padStart(2, "0"),
-    minutes: String(minutes).padStart(2, "0"),
-    seconds: String(seconds).padStart(2, "0"),
+    hours: String(hours).padStart(2, '0'),
+    minutes: String(minutes).padStart(2, '0'),
+    seconds: String(seconds).padStart(2, '0'),
   };
 }
 
@@ -32,7 +31,7 @@ export function CountdownBar({
   deadlineISO,
   createdAtISO,
   isCompleted = false,
-  label = "Thời gian còn lại tới deadline",
+  label = 'Thời gian còn lại tới deadline',
   compact = false,
 }: CountdownBarProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
@@ -49,15 +48,15 @@ export function CountdownBar({
     nowMs !== null
       ? getDeadlineUrgency(deadlineISO, nowMs, isCompleted)
       : isCompleted
-      ? "completed"
-      : "calm";
+      ? 'completed'
+      : 'calm';
 
   const windowStart = createdAtISO
     ? new Date(createdAtISO).getTime()
     : targetMs - 7 * 86400000;
   const totalSpan = Math.max(targetMs - windowStart, 3600000);
   const fillPercent =
-    urgency === "completed" || urgency === "overdue"
+    urgency === 'completed' || urgency === 'overdue'
       ? 100
       : nowMs === null
       ? 0
@@ -65,38 +64,38 @@ export function CountdownBar({
 
   const palette = {
     completed: {
-      bar: "bg-accent-brand opacity-65",
-      text: "text-ink-primary",
-      badge: "bg-raised border-strong-token",
-      statusText: "Đã hoàn thành",
+      bar: 'bg-accent opacity-65',
+      text: 'text-ink-primary',
+      badge: 'bg-raised border-[var(--border-strong)]',
+      statusText: 'Đã hoàn thành',
       Icon: CheckCircle2,
     },
     overdue: {
-      bar: "bg-[#dc2626] dark:bg-[#e5484d]",
-      text: "text-[#991b1b] dark:text-[#fca5a5]",
-      badge: "border-[#dc2626]/40 bg-[#dc2626]/12 dark:border-[#e5484d]/45 dark:bg-[#e5484d]/18",
-      statusText: "Đã quá hạn",
+      bar: 'bg-accent',
+      text: 'text-accent',
+      badge: 'bg-accent border-accent !text-white dark:!text-[#0b0d14]',
+      statusText: 'Đã quá hạn',
       Icon: AlertTriangle,
     },
     critical: {
-      bar: "bg-accent-brand",
-      text: "text-accent-brand",
-      badge: "bg-accent-brand border-accent-token !text-white dark:!text-[#0c0816]",
-      statusText: "Rất gấp",
+      bar: 'bg-accent',
+      text: 'text-accent',
+      badge: 'bg-accent border-accent !text-white dark:!text-[#0b0d14]',
+      statusText: 'Rất gấp',
       Icon: AlertTriangle,
     },
     warning: {
-      bar: "bg-accent-brand",
-      text: "text-accent-brand",
-      badge: "bg-accent-soft border-accent-token",
-      statusText: "Sắp đến hạn",
+      bar: 'bg-accent',
+      text: 'text-accent',
+      badge: 'bg-accent-soft border-[var(--accent-border)]',
+      statusText: 'Sắp đến hạn',
       Icon: Clock,
     },
     calm: {
-      bar: "bg-accent-brand opacity-80",
-      text: "text-ink-primary",
-      badge: "bg-accent-soft border-accent-token text-accent-brand",
-      statusText: "Ổn định",
+      bar: 'bg-accent opacity-80',
+      text: 'text-ink-primary',
+      badge: 'bg-accent-soft border-[var(--accent-border)] text-accent',
+      statusText: 'Ổn định',
       Icon: Timer,
     },
   }[urgency];
@@ -107,16 +106,15 @@ export function CountdownBar({
   return (
     <div
       className={cn(
-        "border-hairline bg-raised rounded-xl border",
-        compact ? "p-3" : "p-4",
-        urgency === "overdue" && "border-[#dc2626]/35 dark:border-[#e5484d]/40"
+        'rounded-xl border border-hairline bg-raised',
+        compact ? 'p-3' : 'p-4'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium",
+              'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium',
               palette.badge,
               palette.text
             )}
@@ -126,41 +124,43 @@ export function CountdownBar({
           </span>
           <span className="text-xs text-ink-muted">{label}</span>
         </div>
-        <span className="text-xs tabular-nums text-ink-secondary">
-          Hạn: {formatDeadlineVN(deadlineISO)}
+        <span className="text-xs text-ink-secondary tabular-nums">
+          Hạn: {formatDateTimeVN(deadlineISO)}
         </span>
       </div>
 
-      <div className={cn("mt-3 flex flex-wrap items-baseline justify-between gap-2", palette.text)}>
+      <div className={cn('mt-3 flex flex-wrap items-baseline justify-between gap-2', palette.text)}>
         {nowMs === null ? (
           <p className="font-mono text-xl font-medium tabular-nums text-ink-muted">
             -- ngày --:--:--
           </p>
-        ) : urgency === "completed" ? (
-          <p className="text-sm font-medium">Mục tiêu đã chốt hoàn tất</p>
+        ) : urgency === 'completed' ? (
+          <p className="text-sm font-medium">
+            Mục tiêu đã chốt hoàn tất
+          </p>
         ) : (
           <div className="flex items-baseline gap-2 font-mono tabular-nums">
-            {urgency === "overdue" && (
+            {urgency === 'overdue' && (
               <span className="font-sans text-xs font-medium">Trễ</span>
             )}
-            <span className={cn(compact ? "text-lg" : "text-2xl", "font-medium")}>
+            <span className={cn(compact ? 'text-lg' : 'text-2xl', 'font-medium')}>
               {dur.days}
             </span>
             <span className="font-sans text-xs text-ink-muted">ngày</span>
-            <span className={cn(compact ? "text-lg" : "text-2xl", "font-medium")}>
+            <span className={cn(compact ? 'text-lg' : 'text-2xl', 'font-medium')}>
               {dur.hours}:{dur.minutes}:{dur.seconds}
             </span>
           </div>
         )}
-        <span className="font-mono text-xs tabular-nums text-ink-muted">
+        <span className="font-mono text-xs text-ink-muted tabular-nums">
           {fillPercent}% quỹ thời gian
         </span>
       </div>
 
-      <div className="bg-card-solid border-hairline mt-3 h-1.5 w-full overflow-hidden rounded-full border">
+      <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-card border border-hairline">
         <div
           className={cn(
-            "ease-calm h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300",
+            'h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 ease-calm',
             palette.bar
           )}
           style={{ transform: `scaleX(${fillPercent / 100})` }}

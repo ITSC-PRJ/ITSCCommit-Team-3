@@ -1,0 +1,335 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Plus, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { useAppStore } from '@/components/crowflow/store';
+import { calculateProjectProgress, cn } from '@/components/crowflow/utils';
+import { Avatar, ProjectCodeChip, ProjectStatusBadge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/CrowButton';
+import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { CountdownBar } from './CountdownBar';
+import { TaskCard } from '@/components/tasks/TaskCard';
+import { TaskFormModal } from '@/components/tasks/TaskFormModal';
+import { ReportSection } from '@/components/tasks/ReportSection';
+import type { Task, TaskStatus } from '@/components/crowflow/types';
+
+interface ProjectDetailViewProps {
+  idOrCode: string;
+  backHref?: string;
+  backLabel?: string;
+}
+
+export function ProjectDetailView({
+  idOrCode,
+  backHref = '/',
+  backLabel = 'Quay lại trang chủ',
+}: ProjectDetailViewProps) {
+  const router = useRouter();
+  const {
+    projects,
+    tasks,
+    reports,
+    users,
+    isAdmin,
+    canManageProject,
+    canViewProject,
+    canViewTask,
+    updateProjectStatus,
+    deleteProject,
+  } = useAppStore();
+
+  const decoded = decodeURIComponent(idOrCode).toLowerCase();
+  const project = useMemo(
+    () =>
+      projects.find(
+        (p) => p.id.toLowerCase() === decoded || p.code.toLowerCase() === decoded
+      ),
+    [projects, decoded]
+  );
+
+  const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  if (!project) {
+    return (
+      <EmptyState
+        title="Không tìm thấy dự án"
+        description={`Không có dự án khớp với mã "${idOrCode}"`}
+        action={
+          <Link
+            href={backHref}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary hover:border-[var(--border-strong)]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+            {backLabel}
+          </Link>
+        }
+      />
+    );
+  }
+
+  const canManage = canManageProject(project.id);
+  const projectMembers = (project.memberIds ?? [])
+    .map((id) => users.find((u) => u.id === id))
+    .filter((u): u is NonNullable<typeof u> => Boolean(u));
+  const canView = canViewProject(project.id);
+
+  if (!canView) {
+    return (
+      <EmptyState
+        title="Bạn chưa được phân công vào dự án này"
+        description="Thành viên chỉ có thể xem các dự án và task mà mình được phân công"
+        action={
+          <Link
+            href={backHref}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary hover:border-[var(--border-strong)]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+            {backLabel}
+          </Link>
+        }
+      />
+    );
+  }
+
+  const allProjectTasks = tasks.filter((t) => t.projectId === project.id);
+  const projectTasks = allProjectTasks
+    .filter((t) => canViewTask(t, project))
+    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
+  const visibleTasks =
+    statusFilter === 'all'
+      ? projectTasks
+      : projectTasks.filter((t) => t.status === statusFilter);
+  const progress = calculateProjectProgress(project.id, tasks);
+  const isCompleted = project.status === 'completed';
+  const isOverdue = !isCompleted && new Date(project.deadline).getTime() < Date.now();
+
+  return (
+    <div className="space-y-8 animate-fade-up">
+      <Link
+        href={backHref}
+        className="inline-flex min-h-9 sm:min-h-0 items-center gap-2 text-sm text-ink-secondary hover:text-ink-primary transition-colors"
+      >
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+        {backLabel}
+      </Link>
+
+      {/* Project Header & Real-time Countdown */}
+      <section className="soft-card rounded-2xl p-6 space-y-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <ProjectCodeChip code={project.code} showHint />
+              <ProjectStatusBadge status={project.status} overdue={isOverdue} />
+            </div>
+            <h1 className="text-2xl font-medium text-ink-primary">
+              {project.name}
+            </h1>
+            <p className="max-w-3xl text-sm leading-relaxed text-ink-secondary">
+              {project.description}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canManage && (
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() =>
+                  updateProjectStatus(
+                    project.id,
+                    isCompleted ? 'in_progress' : 'completed'
+                  )
+                }
+              >
+                {isCompleted ? (
+                  <>
+                    <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                    Mở lại dự án
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                    Đánh dấu hoàn thành
+                  </>
+                )}
+              </Button>
+            )}
+            {canManage && (
+              <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-4 w-4" strokeWidth={1.5} />
+                Tạo Task
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="danger" size="md" onClick={() => setDeleteOpen(true)}>
+                <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                Xóa dự án
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {projectMembers.length > 0 && (
+          <div className="flex items-center gap-2 border-t border-hairline pt-4">
+            <span className="text-xs text-ink-muted">Thành viên tham gia ({projectMembers.length})</span>
+            <div className="flex -space-x-2">
+              {projectMembers.slice(0, 5).map((u) => (
+                <Avatar
+                  key={u.id}
+                  name={u.name}
+                  color={u.avatarColor}
+                  avatarUrl={u.avatarUrl}
+                  size="sm"
+                  className="ring-2 ring-card"
+                />
+              ))}
+            </div>
+            {projectMembers.length > 5 && (
+              <span className="font-mono text-xs text-ink-muted tabular-nums">
+                +{projectMembers.length - 5}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Overall Progress */}
+        <div className="border-t border-hairline pt-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="text-ink-muted tabular-nums">
+              {progress.completed}/{progress.total} task hoàn thành
+            </span>
+            <span className="font-mono font-medium text-ink-primary tabular-nums">
+              {progress.percent}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised border border-hairline">
+            <div
+              className={cn(
+                'h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-calm',
+                isCompleted && 'opacity-65'
+              )}
+              style={{ transform: `scaleX(${progress.percent / 100})` }}
+            />
+          </div>
+        </div>
+
+        <CountdownBar
+          deadlineISO={project.deadline}
+          createdAtISO={project.createdAt}
+          isCompleted={isCompleted}
+        />
+      </section>
+
+      {/* Task Section */}
+      <section className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-medium text-ink-primary">
+              Danh sách task ({projectTasks.length})
+            </h2>
+            <p className="text-xs text-ink-secondary">
+              {canManage
+                ? 'Bạn có quyền tạo task, chỉnh sửa nội dung (tự tô xanh thay đổi), xóa task và xóa highlight'
+                : 'Hiển thị các task bạn được phân công — bạn có thể xem & xóa highlight, tick [ ] và gửi báo cáo'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', label: 'Tất cả' },
+                { id: 'todo', label: 'Chưa làm' },
+                { id: 'in_progress', label: 'Đang làm' },
+                { id: 'completed', label: 'Hoàn thành' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setStatusFilter(opt.id)}
+                className={cn(
+                  'h-9 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
+                  statusFilter === opt.id
+                    ? 'active-step'
+                    : 'border-hairline bg-card text-ink-secondary hover:text-ink-primary'
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visibleTasks.length > 0 ? (
+          <div className="space-y-4">
+            {visibleTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                project={project}
+                onEdit={(t) => setEditingTask(t)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Chưa có task nào khớp bộ lọc"
+            description={
+              statusFilter === 'all'
+                ? 'Phân công đầu việc đầu tiên cho dự án này'
+                : 'Chuyển sang trạng thái khác để xem toàn bộ task'
+            }
+            action={
+              statusFilter === 'all' && canManage ? (
+                <Button variant="primary" onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" strokeWidth={1.5} />
+                  Tạo task đầu tiên
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
+      </section>
+
+      <ReportSection project={project} tasks={projectTasks} />
+
+      {canManage && (
+        <>
+          <TaskFormModal
+            open={createOpen}
+            onClose={() => setCreateOpen(false)}
+            mode="create"
+            fixedProjectId={project.id}
+          />
+          <TaskFormModal
+            open={Boolean(editingTask)}
+            onClose={() => setEditingTask(null)}
+            mode="edit"
+            fixedProjectId={project.id}
+            initialTask={editingTask ?? undefined}
+          />
+        </>
+      )}
+
+      {isAdmin && (
+        <ConfirmDeleteModal
+          open={deleteOpen}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={() => {
+            deleteProject(project.id);
+            router.push(backHref);
+          }}
+          entityLabel="dự án"
+          itemName={`${project.code} — ${project.name}`}
+          impactSummary={`Sẽ xóa kèm ${allProjectTasks.length} task và ${reports.filter((r) => r.projectId === project.id).length} báo cáo thuộc dự án này.`}
+        />
+      )}
+    </div>
+  );
+}
