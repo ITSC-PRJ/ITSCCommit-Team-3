@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Moon, Pipette, Save, Sun, User as UserIcon } from "lucide-react";
+import { AlertCircle, Check, Moon, Pipette, Sun, User as UserIcon } from "lucide-react";
 import type { User } from "@/contracts/types";
 import { cn } from "@/lib/utils";
 import { getMe, logout } from "@/components/api";
@@ -466,7 +466,6 @@ export default function SettingsPage() {
 
             <div className="flex justify-end">
               <ActionButton type="submit" variant="primary">
-                <Save className="h-4 w-4" strokeWidth={1.5} />
                 Lưu thay đổi
               </ActionButton>
             </div>

@@ -35,7 +35,7 @@ export function TaskStatusBadge({
 
   if (status === "Chờ kiểm tra") {
     return (
-      <span className="bg-accent-brand border-accent-token inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium text-white dark:text-[#0c0816]">
+      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium">
         <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
         Chờ kiểm tra
       </span>
@@ -62,13 +62,13 @@ export function TaskStatusBadge({
 export function RoleBadge({ role }: { role: Role }) {
   if (role === "admin") {
     return (
-      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium">
+      <span className="bg-accent-soft border-accent-token text-accent-brand inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium">
         Admin
       </span>
     );
   }
   return (
-    <span className="border-hairline bg-raised text-ink-secondary inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium">
+    <span className="border-hairline bg-raised text-ink-secondary inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium">
       Member
     </span>
   );

@@ -24,7 +24,7 @@
     --border: 256 26% 70%;
     --input: 256 26% 70%;
     --ring: 252 56% 46%;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
     /* CrowFlow design tokens (Light mode: calm dim-lavender stone) */
     --bg-page: #cbc6db;

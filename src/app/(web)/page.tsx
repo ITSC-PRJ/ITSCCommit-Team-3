@@ -8,9 +8,7 @@ import {
   AlertTriangle,
   ArrowDownWideNarrow,
   CheckCircle2,
-  CircleDashed,
   Clock,
-  Eye,
   LayoutGrid,
   Plus,
   RefreshCw,
@@ -34,14 +32,23 @@ import { TaskFormModal } from "@/components/TaskFormModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-type DashboardFilter = "all" | TaskStatus | "overdue";
+type StatBucket = "all" | "active" | "completed" | "overdue";
+type StatusFilter = "all" | TaskStatus;
 
 interface StatItem {
-  id: DashboardFilter;
+  id: StatBucket;
   label: string;
   count: number;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }
+
+const STATUS_PILLS: Array<{ id: StatusFilter; label: string }> = [
+  { id: "all", label: "Tất cả" },
+  { id: "Đã giao", label: "Đã giao" },
+  { id: "Đang làm", label: "Đang làm" },
+  { id: "Chờ kiểm tra", label: "Chờ kiểm tra" },
+  { id: "Hoàn thành", label: "Hoàn thành" },
+];
 
 export default function HomePage() {
   const router = useRouter();
@@ -54,7 +61,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [activeFilter, setActiveFilter] = useState<DashboardFilter>("all");
+  const [statBucket, setStatBucket] = useState<StatBucket>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({
     mode: "single",
@@ -130,28 +138,25 @@ export default function HomePage() {
   };
 
   const counts = useMemo(() => {
-    let assigned = 0;
-    let inProgress = 0;
-    let waiting = 0;
+    let active = 0;
     let done = 0;
     let overdue = 0;
     for (const t of tasks) {
-      if (t.status === "Đã giao") assigned += 1;
-      else if (t.status === "Đang làm") inProgress += 1;
-      else if (t.status === "Chờ kiểm tra") waiting += 1;
-      else if (t.status === "Hoàn thành") done += 1;
-      if (nowMs > 0 && isTaskOverdue(t, nowMs)) overdue += 1;
+      if (t.status === "Hoàn thành") {
+        done += 1;
+      } else {
+        active += 1;
+        if (nowMs > 0 && isTaskOverdue(t, nowMs)) overdue += 1;
+      }
     }
-    return { total: tasks.length, assigned, inProgress, waiting, done, overdue };
+    return { total: tasks.length, active, done, overdue };
   }, [tasks, nowMs]);
 
   const stats: StatItem[] = useMemo(
     () => [
       { id: "all", label: "Tất cả", count: counts.total, Icon: LayoutGrid },
-      { id: "Đã giao", label: "Đã giao", count: counts.assigned, Icon: CircleDashed },
-      { id: "Đang làm", label: "Đang làm", count: counts.inProgress, Icon: Clock },
-      { id: "Chờ kiểm tra", label: "Chờ kiểm tra", count: counts.waiting, Icon: Eye },
-      { id: "Hoàn thành", label: "Hoàn thành", count: counts.done, Icon: CheckCircle2 },
+      { id: "active", label: "Đang làm", count: counts.active, Icon: Clock },
+      { id: "completed", label: "Hoàn thành", count: counts.done, Icon: CheckCircle2 },
       { id: "overdue", label: "Quá hạn", count: counts.overdue, Icon: AlertTriangle },
     ],
     [counts]
@@ -161,11 +166,10 @@ export default function HomePage() {
     const normalizedQuery = stripVietnameseTones(query.trim().toLowerCase());
 
     const filtered = tasks.filter((t) => {
-      if (activeFilter === "overdue") {
-        if (nowMs === 0 || !isTaskOverdue(t, nowMs)) return false;
-      } else if (activeFilter !== "all" && t.status !== activeFilter) {
-        return false;
-      }
+      if (statBucket === "active" && t.status === "Hoàn thành") return false;
+      if (statBucket === "completed" && t.status !== "Hoàn thành") return false;
+      if (statBucket === "overdue" && (nowMs === 0 || !isTaskOverdue(t, nowMs))) return false;
+      if (statusFilter !== "all" && t.status !== statusFilter) return false;
 
       if (normalizedQuery) {
         const displayName = userMap[t.assignee] ?? "";
@@ -211,15 +215,20 @@ export default function HomePage() {
       if (Number.isNaN(bTime)) return -1;
       return aTime - bTime;
     });
-  }, [tasks, activeFilter, query, dateFilter, nowMs, userMap]);
+  }, [tasks, statBucket, statusFilter, query, dateFilter, nowMs, userMap]);
 
   const hasFilters = Boolean(
-    query.trim() || activeFilter !== "all" || dateFilter.start || dateFilter.preset
+    query.trim() ||
+      statBucket !== "all" ||
+      statusFilter !== "all" ||
+      dateFilter.start ||
+      dateFilter.preset
   );
 
   const clearAllFilters = () => {
     setQuery("");
-    setActiveFilter("all");
+    setStatBucket("all");
+    setStatusFilter("all");
     setDateFilter({ mode: dateFilter.mode, start: null, end: null, preset: null });
   };
 
@@ -267,7 +276,7 @@ export default function HomePage() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 pb-28 pt-6 sm:px-6 lg:pb-12 lg:pt-8">
         <section className="animate-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="flex flex-wrap items-baseline gap-2.5 text-2xl font-medium text-ink-primary sm:text-3xl">
+            <h1 className="flex flex-wrap items-baseline gap-2.5 text-2xl font-medium text-ink-primary">
               <span>Trang chủ</span>
               <CrowFlowWordmark className="text-3xl leading-tight" />
             </h1>
@@ -291,22 +300,25 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Tactile Clickable Filter Stat Buttons */}
+        {/* Tactile Clickable Filter Stat Buttons (4-column rhythm matching original) */}
         <section
-          aria-label="Bộ lọc trạng thái công việc"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+          aria-label="Thống kê và lọc nhanh công việc"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
         >
           {stats.map((stat) => {
             const Icon = stat.Icon;
-            const selected = activeFilter === stat.id;
+            const selected = statBucket === stat.id;
             return (
               <button
                 key={stat.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setActiveFilter(stat.id)}
+                onClick={() => {
+                  setStatBucket(stat.id);
+                  setStatusFilter("all");
+                }}
                 className={cn(
-                  "soft-card ease-calm group flex cursor-pointer select-none items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-3.5 sm:py-3",
+                  "soft-card ease-calm group flex cursor-pointer select-none items-center justify-between gap-1.5 rounded-xl px-2.5 py-2.5 text-left sm:gap-3 sm:px-4 sm:py-3",
                   "transition-[transform,border-color,background-color,box-shadow] duration-150",
                   "hover:border-strong-token hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] active:shadow-none",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)]",
@@ -315,10 +327,10 @@ export default function HomePage() {
                     : "hover:bg-raised/60 shadow-[0_2px_0_var(--border-strong),inset_0_1px_0_var(--inner-highlight)]"
                 )}
               >
-                <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
                   <span
                     className={cn(
-                      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150 sm:h-8 sm:w-8",
+                      "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150 sm:h-9 sm:w-9",
                       selected
                         ? "bg-accent-brand border-accent-token text-white dark:text-[#0c0816]"
                         : "bg-raised border-hairline text-ink-secondary group-hover:text-ink-primary"
@@ -328,7 +340,7 @@ export default function HomePage() {
                   </span>
                   <span
                     className={cn(
-                      "whitespace-nowrap text-xs font-medium",
+                      "whitespace-nowrap text-xs font-medium sm:text-sm",
                       selected ? "text-accent-brand" : "text-ink-primary"
                     )}
                   >
@@ -380,39 +392,59 @@ export default function HomePage() {
           </div>
 
           <CalendarFilter tasks={tasks} value={dateFilter} onChange={setDateFilter} />
-
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            aria-label="Tải lại danh sách công việc"
-            title="Làm mới"
-            className="border-hairline bg-card-solid hover:border-strong-token inline-flex h-10 w-full sm:w-10 shrink-0 items-center justify-center gap-2 rounded-lg border text-sm text-ink-secondary transition-colors hover:text-ink-primary"
-          >
-            <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
-            <span className="sm:hidden">Làm mới</span>
-          </button>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-          <span className="inline-flex items-center gap-2">
-            <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-            <span>
-              Hiển thị{" "}
-              <strong className="font-medium tabular-nums text-ink-primary">
-                {visibleTasks.length}
-              </strong>{" "}
-              công việc · Ưu tiên deadline gấp
+        <div className="flex flex-col gap-3 text-xs text-ink-muted lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-2">
+              <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>
+                Hiển thị{" "}
+                <strong className="font-medium tabular-nums text-ink-primary">
+                  {visibleTasks.length}
+                </strong>{" "}
+                công việc · Ưu tiên deadline gấp
+              </span>
             </span>
-          </span>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
-              className="text-ink-secondary underline underline-offset-4 hover:text-ink-primary"
-            >
-              Xóa bộ lọc
-            </button>
-          )}
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="text-ink-secondary underline underline-offset-4 hover:text-ink-primary"
+              >
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Lọc theo trạng thái chi tiết"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {STATUS_PILLS.map((pill) => {
+              const selected = statusFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setStatusFilter(pill.id);
+                    if (pill.id !== "all") setStatBucket("all");
+                  }}
+                  className={cn(
+                    "h-8 rounded-lg border px-3 text-xs font-medium transition-colors",
+                    selected
+                      ? "active-step"
+                      : "border-hairline bg-card-solid text-ink-secondary hover:text-ink-primary"
+                  )}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {visibleTasks.length > 0 ? (
