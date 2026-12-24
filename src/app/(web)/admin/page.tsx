@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, RefreshCw, Search, ShieldAlert, X } from "lucide-react";
+import { AlertCircle, RefreshCw, Search, ShieldAlert, UserPlus, X } from "lucide-react";
 import type { User } from "@/contracts/types";
 import { getMe, getUsers, logout } from "@/components/api";
 import {
@@ -29,6 +29,8 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [addError, setAddError] = useState("");
 
   const syncPrefs = useCallback((list: User[]) => {
     const posMap: Record<string, ClubPosition> = {};
@@ -97,6 +99,45 @@ export default function AdminPage() {
     addToast({
       title: `Đã cập nhật chức vụ cho ${user.displayName}`,
       description: `${nextPosition} (lưu cục bộ trên trình duyệt)`,
+      variant: "success",
+    });
+  };
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddError("");
+    const cleanEmail = newEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setAddError("Vui lòng nhập email thành viên");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAddError("Email không hợp lệ");
+      return;
+    }
+    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+      setAddError("Email này đã có trong danh sách thành viên");
+      return;
+    }
+
+    const baseLocal = cleanEmail.split("@")[0] || "member";
+    const cleanUsername = baseLocal.replace(/[^a-z0-9._-]/g, "").slice(0, 32) || "member";
+    const nextUser: User = {
+      id: Math.max(0, ...users.map((u) => u.id)) + 1,
+      username: cleanUsername,
+      email: cleanEmail,
+      displayName: baseLocal,
+      role: "member",
+      zaloId: "",
+    };
+
+    const nextList = [...users, nextUser];
+    setUsers(nextList);
+    syncPrefs(nextList);
+    setNewEmail("");
+    addToast({
+      title: "Đã thêm thành viên vào giao diện",
+      description: `${cleanEmail} (sẽ đồng bộ khi nối API)`,
       variant: "success",
     });
   };
@@ -201,6 +242,57 @@ export default function AdminPage() {
               {adminCount} Admin
             </span>
           </div>
+        </section>
+
+        <section className="soft-card space-y-4 rounded-2xl p-5">
+          <div className="flex items-center gap-3">
+            <span className="border-hairline bg-raised flex h-9 w-9 items-center justify-center rounded-lg border">
+              <UserPlus className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
+            </span>
+            <div>
+              <h2 className="text-base font-medium text-ink-primary">Thêm thành viên</h2>
+              <p className="text-xs text-ink-secondary">
+                Chỉ cần nhập email — thông tin thành viên sẽ tự động đồng bộ khi kết nối hệ thống
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleAddMember}
+            className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end"
+            noValidate
+          >
+            <div className="flex-1">
+              <label
+                htmlFor="admin-add-email"
+                className="mb-2 block text-xs font-medium text-ink-secondary"
+              >
+                Email thành viên <span className="text-[#e5484d]">*</span>
+              </label>
+              <input
+                id="admin-add-email"
+                name="addMemberEmail"
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="minh.tran@gmail.com"
+                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+              />
+            </div>
+            <ActionButton type="submit" variant="primary" size="md" className="h-10 shrink-0 sm:px-6">
+              <UserPlus className="h-4 w-4" strokeWidth={1.5} />
+              Thêm thành viên
+            </ActionButton>
+          </form>
+
+          {addError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[#dc2626]/30 bg-[#dc2626]/10 px-3 py-2 text-xs text-[#b91c1c] dark:border-[#e5484d]/35 dark:bg-[#e5484d]/15 dark:text-[#fca5a5]"
+            >
+              {addError}
+            </p>
+          )}
         </section>
 
         <section className="soft-card overflow-hidden rounded-2xl">
