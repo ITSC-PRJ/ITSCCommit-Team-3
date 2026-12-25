@@ -1,0 +1,126 @@
+export type SystemRole = 'admin' | 'member';
+
+export const CLUB_POSITIONS = [
+  'Chủ nhiệm CLB',
+  'Phó Chủ nhiệm',
+  'Trưởng ban Chuyên môn',
+  'Ban Chuyên môn',
+  'Ban Kỹ thuật',
+  'Ban Truyền thông',
+  'Ban Sự kiện',
+  'Ban Thiết kế',
+  'Ban Đối ngoại',
+] as const;
+
+export type ClubPosition = (typeof CLUB_POSITIONS)[number] | string;
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  position: ClubPosition;
+  role: SystemRole;
+  avatarColor: string;
+  avatarUrl?: string;
+  zaloCode: string;
+  zaloLinked: boolean;
+  joinedAt: string;
+  /** False when account is registered but not yet added to (or removed from) the club member list. */
+  inClub?: boolean;
+}
+
+export type ProjectStatus = 'in_progress' | 'completed';
+
+export interface Project {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  memberIds?: string[];
+  deadline: string;
+  status: ProjectStatus;
+  keywords: string[];
+  createdAt: string;
+}
+
+export type TaskStatus = 'todo' | 'in_progress' | 'completed';
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  completed: boolean;
+  isHighlighted?: boolean;
+}
+
+export interface DiffSegment {
+  text: string;
+  added: boolean;
+}
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  titleHighlighted?: boolean;
+  description: string;
+  highlightedDescriptionSegments?: DiffSegment[];
+  deadline: string;
+  status: TaskStatus;
+  assigneeIds: string[];
+  checklist: ChecklistItem[];
+  hasUnreadChanges: boolean;
+  lastUpdatedAt?: string;
+  lastUpdatedBy?: string;
+  createdAt: string;
+}
+
+export type ReportStatus = 'pending' | 'approved' | 'needs_revision';
+
+export interface TaskReport {
+  id: string;
+  projectId: string;
+  taskId: string;
+  authorId: string;
+  link?: string;
+  fileName?: string;
+  fileSize?: number;
+  message: string;
+  status: ReportStatus;
+  createdAt: string;
+}
+
+export type BotMessageType = 'zalo_command' | 'system' | 'update' | 'report';
+
+export interface BotMessage {
+  id: string;
+  projectCode?: string;
+  senderName: string;
+  senderRoleLabel: string;
+  content: string;
+  type: BotMessageType;
+  createdAt: string;
+  unread?: boolean;
+}
+
+export interface ToastItem {
+  id: string;
+  title: string;
+  description?: string;
+  variant: 'success' | 'error' | 'info';
+}
+
+export type ThemeMode = 'dark' | 'light';
+
+export type DemoRolePreset = 'admin' | 'member';
+
+export interface PersistedState {
+  users: User[];
+  projects: Project[];
+  tasks: Task[];
+  reports: TaskReport[];
+  messages: BotMessage[];
+  currentUserId: string | null;
+  theme: ThemeMode;
+  lastSheetsSyncAt: string;
+}
