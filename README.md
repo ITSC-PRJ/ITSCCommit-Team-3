@@ -97,7 +97,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Mở trình duyệt tại `http://localhost:3000`. *(Giao diện dùng localStorage mẫu khi `NEXT_PUBLIC_UI_MOCK=true`, nên vẫn thấy dữ liệu mẫu dù chưa có `.env.local`. Riêng API `/api/tasks` cần `USE_MOCK=true` trong `.env.local` để trả dữ liệu giả; nếu thiếu sẽ trả `401 UNAUTHORIZED`.)*
+Mở trình duyệt tại `http://localhost:3000`. *(Giao diện dùng localStorage mẫu khi `NEXT_PUBLIC_UI_MOCK=true`, nên vẫn thấy dữ liệu mẫu dù chưa có `.env.local`. Riêng API `/api/tasks` cần `USE_MOCK=true` trong `.env.local` **và đã đăng nhập** qua `/api/auth/register` hoặc `/api/auth/login` để có cookie phiên; nếu thiếu một trong hai sẽ trả `401 UNAUTHORIZED`.)*
 
 **Các lệnh kiểm tra trước khi mở PR (CI cũng chạy đúng 4 lệnh này):**
 
@@ -127,7 +127,7 @@ npx shadcn@latest add card input dialog
 | **Duyên** | `docs/CrowFlow-TaiLieu2-Duyen.md` | Lấy `GEMINI_API_KEY`, làm `extractTask`, test 8 câu | `src/lib/ai/extractTask.ts`, `src/lib/chat/handleChatMessage.ts` |
 | **Kiên** | `docs/CrowFlow-TaiLieu2-Kien.md` + Tài liệu 1 mục **d5, e2, g4, i** | Tạo Sheet 3 tab, lấy service account, làm `sheetStore`, auth + Apps Script | `src/lib/sheets/sheetStore.ts`, `src/lib/auth/session.ts` |
 
-Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`, `ApiResponse`, `ExtractResult`); dữ liệu giả nằm ở `src/mocks/data.ts` và `src/mocks/mockStore.ts`. Khi ghép, đổi cả `USE_MOCK=false` và `NEXT_PUBLIC_UI_MOCK=false` trong `.env.local` và trên Vercel.
+Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`, `ApiResponse`, `ExtractResult`); dữ liệu giả nằm ở `src/mocks/data.ts` và `src/mocks/mockStore.ts`. `sheetStore` và `/api/auth/*` đã có bản thật (PR #9, #10); khi ghép Sheet thật, đổi `USE_MOCK=false` (và `NEXT_PUBLIC_UI_MOCK=false` khi UI sẵn sàng) trong `.env.local` và trên Vercel, đồng thời cấu hình `SESSION_SECRET` + các biến `GOOGLE_*`.
 
 ## 3. Deploy lên Vercel
 

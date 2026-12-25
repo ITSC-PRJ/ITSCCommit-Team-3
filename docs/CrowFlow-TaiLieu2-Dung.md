@@ -16,7 +16,7 @@ Bạn làm **đường ống ở giữa**:
 | Bạn nhận | Từ ai | Khi chưa có thì dùng |
 |---|---|---|
 | `getStore()` đọc, ghi Sheet | Kiên | `mockStore` |
-| `getCurrentUser()` | Kiên | File tạm (luôn là admin) |
+| `getCurrentUser()` | Kiên | Đã có bản thật (PR #10): đọc cookie phiên `crowflow_session`, trả `null` nếu chưa đăng nhập |
 | `handleChatMessage()` | Duyên | File tạm (nhắc lại tin) |
 
 | Bạn giao | Cho ai |
@@ -181,6 +181,8 @@ ZALO_WEBHOOK_SECRET=test-secret-123
 ZALO_BOT_TOKEN=
 ```
 
+> Từ PR #10, `/api/tasks` cần cookie đăng nhập (không còn tự động coi là admin). Với `USE_MOCK=true`, có thể gọi `POST /api/auth/register` để tạo tài khoản `member` và lấy cookie; 2 user mẫu trong `src/mocks/data.ts` có `passwordHash` rỗng nên chưa đăng nhập bằng mật khẩu được. Muốn test quyền admin ở chế độ mock cần cả nhóm đồng ý cập nhật `passwordHash` mẫu (file đang KHÓA), hoặc chuyển `USE_MOCK=false` với Sheet thật.
+
 ### Prompt 0: Soát khung dự án ngày 1
 
 Khung, contract (d1), mock & file tạm (f), `.env.example` (d7) **đã có sẵn** — không chạy `create-next-app`, không cài lại thư viện (xem Tài liệu 1, mục g2). Dùng prompt này để đối chiếu:
@@ -237,6 +239,9 @@ curl -i -X POST http://localhost:3000/api/tasks \
 ```
 
 - **Mong đợi:** lệnh đầu thấy 2 task giả. Lệnh sau thấy `201` và task có `id` là 3. Đổi `assignee` thành `abc` thấy `400`.
+- **Sau khi ghép auth (PR #10):** cần đính kèm cookie phiên, ví dụ đăng ký rồi dùng cookie:
+  `curl -c cookies.txt -X POST http://localhost:3000/api/auth/register -H "Content-Type: application/json" -d '{"username":"testuser","email":"test@example.com","displayName":"Test","password":"password123"}'`,
+  rồi `curl -b cookies.txt http://localhost:3000/api/tasks`. Tài khoản mới có quyền `member` (xem ghi chú trên nếu cần test quyền admin).
 - **Lỗi thường gặp:** `Connection refused` là Terminal 1 chưa chạy.
 - **Sửa lỗi:** `Lệnh [dán] trả về [dán]. Terminal chạy web báo [dán]. Sửa route.ts.`
 
@@ -321,7 +326,7 @@ curl -X POST "https://bot-api.zaloplatforms.com/botTOKEN/setWebhook" \
 Build trên Vercel lỗi. Log: [dán]. Lỗi này ở file của ai theo quy tắc sở hữu? Nếu của tôi thì sửa, nếu không thì viết lời nhắn cho người đó.
 ```
 
-> ⚠️ Khi `USE_MOCK=true`, web trên mạng coi mọi người là admin. Chỉ dùng để thử bot với dữ liệu giả. Ngay sau khi phần của Kiên merge, đổi thành `USE_MOCK=false` và Redeploy.
+> ⚠️ Khi `USE_MOCK=true`, dữ liệu là dữ liệu giả (`mockStore`), nhưng **vẫn phải đăng nhập** qua `/api/auth/register` hoặc `/api/auth/login` để có cookie phiên; `getCurrentUser()` không còn tự động coi mọi người là admin. Khi ghép Google Sheet thật, đổi `USE_MOCK=false`, bổ sung `SESSION_SECRET` và các biến `GOOGLE_*` trên Vercel rồi Redeploy.
 
 ---
 

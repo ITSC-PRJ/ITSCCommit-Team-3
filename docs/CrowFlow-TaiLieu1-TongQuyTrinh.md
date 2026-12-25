@@ -527,6 +527,8 @@ Dữ liệu giả mất khi tắt máy chủ. Đó là bình thường.
 
 ### Các file tạm Dũng tạo ngày 1
 
+> **Cập nhật tiến độ:** `src/lib/ai/extractTask.ts` (PR #4), `src/lib/sheets/sheetStore.ts` (PR #9) và `src/lib/auth/session.ts` + `/api/auth/*` (PR #10) **đã thay bản thật**. Đoạn mã dưới đây là bản khởi đầu ngày 1 để đối chiếu; hiện chỉ `src/lib/chat/handleChatMessage.ts` còn là file tạm. `src/lib/store.ts` giữ nguyên.
+
 ```ts
 // src/lib/store.ts
 import type { Store } from "@/contracts/types";

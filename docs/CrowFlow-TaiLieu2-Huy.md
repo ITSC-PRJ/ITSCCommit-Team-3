@@ -260,8 +260,8 @@ Giải thích ngắn rồi sửa, chỉ trong vùng của tôi.
 ### Bạn review Dũng
 - [ ] PR chỉ có file trong `api/tasks`, `api/zalo`, `lib/zalo`, hoặc khung ngày 1
 - [ ] Không có token, khóa, `.env.local`
-- [ ] `npx tsx src/app/api/tasks/permissions.test.ts` ra 6 dòng `PASS`
-- [ ] Mở `http://localhost:3000/api/tasks` thấy dữ liệu (khi `USE_MOCK=true`)
+- [ ] `npx tsx src/app/api/tasks/permissions.test.ts` ra 8 dòng `PASS`
+- [ ] Mở `http://localhost:3000/api/tasks` thấy dữ liệu (khi `USE_MOCK=true` và đã đăng nhập qua `/api/auth/*`)
 - [ ] Tên trường và trạng thái đúng contract
 - [ ] Nhắn bot: có trả lời
 
