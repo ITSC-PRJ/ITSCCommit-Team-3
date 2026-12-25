@@ -31,6 +31,7 @@ test("CrowFlow scaffold has contract, mocks, stubs and env example", () => {
     "docs/CrowFlow-TaiLieu2-Dung.md",
     "docs/CrowFlow-TaiLieu2-Huy.md",
     "docs/CrowFlow-TaiLieu2-Duyen.md",
+    "docs/CrowFlow-TaiLieu2-Kien.md",
     "src/contracts/types.ts",
     "src/mocks/data.ts",
     "src/mocks/mockStore.ts",

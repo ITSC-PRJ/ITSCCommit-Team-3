@@ -4,10 +4,10 @@ Dùng Issues để theo dõi việc đang làm và tab Pull requests để xem r
 
 | Thành viên / GitHub | Issue phụ trách | PR đã merge (link) | Người review | Tình trạng xác nhận PR hợp lệ |
 |---|---|---|---|---|
-| Thành viên 1 — chưa cập nhật | Chưa có | Chưa có | Chưa có | Chờ BTC xác nhận |
-| Thành viên 2 — chưa cập nhật | Chưa có | Chưa có | Chưa có | Chờ BTC xác nhận |
-| Thành viên 3 — chưa cập nhật | Chưa có | Chưa có | Chưa có | Chờ BTC xác nhận |
-| Thành viên 4 — chưa cập nhật | Chưa có | Chưa có | Chưa có | Chờ BTC xác nhận |
+| Dũng — [@WindyDo-coding](https://github.com/WindyDo-coding) | [#5](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/issues/5), [#7](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/issues/7) | [#1](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/1) (khung), [#6](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/6) (API/webhook), [#8](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/8) (Tài liệu 2-Kien) | Huy (#1, #6), Duyên (#8); Dũng review #9 | Đã merge 3 PR; đang chờ bằng chứng Approve chéo trên GitHub để xác nhận PR hợp lệ |
+| Huy — [@LeNhatHuy812](https://github.com/LeNhatHuy812) | Chưa có Issue riêng | [#2](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/2) (giao diện UI/UX) | Dũng (được yêu cầu review) | Đã merge 1 PR; chờ Approve chéo và PR thứ hai |
+| Duyên — [@duyennhm](https://github.com/duyennhm) | [#3](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/issues/3) | [#4](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/4) (`extractTask` + 8 câu test) | Kiên (được yêu cầu review) | Đã merge 1 PR; chờ Approve chéo và PR thứ hai |
+| Kiên — [@TKien2808](https://github.com/TKien2808) | Chưa có Issue riêng | [#9](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/9) (`sheetStore`), [#10](https://github.com/ITSC-PRJ/ITSCCommit-Team-3/pull/10) (API auth) | Dũng (#9), được yêu cầu review #4 | Đã merge 2 PR; chờ bằng chứng Approve chéo trên GitHub |
 
 Mỗi người phải có **ít nhất hai PR hợp lệ** được merge vào `main`, có review chéo. Tách PR theo mục tiêu thực chất; không chỉ đếm tổng của đội. Xem cách lọc PR trong [GitHub workflow](https://github.com/ITSC-PRJ/itsc-solutions-event/blob/main/docs/github-workflow.md).
 

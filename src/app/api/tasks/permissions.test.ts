@@ -91,6 +91,20 @@ const cases: Case[] = [
     patch: { status: "Chờ kiểm tra" },
     expect: { ok: false, code: "BAD_REQUEST" },
   },
+  {
+    name: "7. người khác gửi link sai vẫn nhận FORBIDDEN (kiểm quyền trước)",
+    user: other,
+    task: { ...baseTask },
+    patch: { submissionUrl: "ftp://example.com/a" },
+    expect: { ok: false, code: "FORBIDDEN" },
+  },
+  {
+    name: "8. người nhận gửi link sai nhận BAD_REQUEST",
+    user: member,
+    task: { ...baseTask },
+    patch: { submissionUrl: "ftp://example.com/a" },
+    expect: { ok: false, code: "BAD_REQUEST" },
+  },
 ];
 
 async function main() {

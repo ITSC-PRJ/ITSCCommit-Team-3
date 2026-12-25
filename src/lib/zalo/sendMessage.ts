@@ -12,6 +12,7 @@ export async function sendZaloMessage(chatId: string, text: string): Promise<voi
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text: safeText }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     let payload: unknown = null;

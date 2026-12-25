@@ -290,7 +290,7 @@ function run() {
     }
     tasks.rows.forEach(function (t) {
       try {
-        if (!t.id || t.deleted.toUpperCase() === 'TRUE') return;
+        if (!t.id || String(t.deleted ?? '').toUpperCase() === 'TRUE') return;
         if (t.status !== 'Đã giao' && t.status !== 'Đang làm') return;
         var to = emails[t.assignee];
         var due = new Date(t.deadline).getTime();

@@ -82,21 +82,27 @@ export async function POST(request: Request) {
   if (!isNonEmptyString(deadline)) {
     return badRequest("Hạn chót (deadline) không được để trống.");
   }
-  if (!isValidFutureDeadline(deadline)) {
+
+  // Chuẩn hóa chuỗi trước khi kiểm tra để " minh " hay " 2027-... " không bị từ chối oan.
+  const cleanTitle = title.trim();
+  const cleanAssignee = assignee.trim();
+  const cleanDeadline = deadline.trim();
+
+  if (!isValidFutureDeadline(cleanDeadline)) {
     return badRequest("Deadline phải là ngày hợp lệ, có múi giờ và ở tương lai.");
   }
 
   const store = getStore();
   const users = await store.listUsers();
-  const assigneeExists = users.some((u) => u.username === assignee);
+  const assigneeExists = users.some((u) => u.username === cleanAssignee);
   if (!assigneeExists) {
     return badRequest("Người nhận (assignee) không tồn tại.");
   }
 
   const task = await store.createTask({
-    title: title.trim(),
-    assignee: assignee.trim(),
-    deadline: deadline.trim(),
+    title: cleanTitle,
+    assignee: cleanAssignee,
+    deadline: cleanDeadline,
     createdBy: user.username,
   });
 

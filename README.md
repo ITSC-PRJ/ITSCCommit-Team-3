@@ -25,6 +25,7 @@ crowflow/
 │   ├── CrowFlow-TaiLieu2-Dung.md          # Dũng: backend, API task, bot Zalo
 │   ├── CrowFlow-TaiLieu2-Huy.md           # Huy: giao diện web (5 trang)
 │   ├── CrowFlow-TaiLieu2-Duyen.md         # Duyên: Gemini & luồng hỏi y/n
+│   ├── CrowFlow-TaiLieu2-Kien.md          # Kiên: Google Sheet, auth, email & Apps Script
 │   ├── design.md                      # Chốt đề, routes, lưu trữ Sheet & UI tokens
 │   └── team-progress.md               # Bảng theo dõi Issue & PR đã merge của 4 thành viên
 ├── .agent/
@@ -47,14 +48,18 @@ crowflow/
 │   ├── app/
 │   │   ├── globals.css                # Tailwind & CSS variables của shadcn/ui
 │   │   ├── layout.tsx                 # Root layout & metadata (Huy)
-│   │   ├── (web)/                     # 5 trang web (Huy); (web) không xuất hiện trong URL
-│   │   │   └── page.tsx               # Trang "/" khởi đầu, Huy thay theo Prompt 3
+│   │   ├── (web)/                     # Các trang web (Huy); (web) không xuất hiện trong URL
+│   │   │   └── page.tsx               # Trang "/" (danh sách task)
 │   │   └── api/
-│   │       ├── tasks/                 # (Dũng) API xem/tạo/sửa/xóa task
+│   │       ├── tasks/                 # (Dũng) API xem/tạo/sửa/xóa task + permissions.test.ts
 │   │       ├── zalo/webhook/          # (Dũng) Nơi Zalo gửi tin đến
 │   │       └── auth/                  # (Kiên) API đăng ký, đăng nhập, phiên
 │   ├── components/
-│   │   └── ui/button.tsx              # Component mẫu từ shadcn/ui
+│   │   ├── crowflow/                  # (Huy) Store UI, types, mock-data, diff, utils
+│   │   ├── layout/                    # (Huy) AppShell & khung trang
+│   │   ├── admin/                     # (Huy) Màn hình quản trị
+│   │   └── ui/                        # shadcn/ui (Badge, Button, ...)
+
 │   └── lib/
 │       ├── utils.ts                   # Hàm cn() dùng cho Tailwind/shadcn
 │       ├── store.ts                   # getStore(): USE_MOCK ? mockStore : sheetStore (KHÓA)
@@ -92,7 +97,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Mở trình duyệt tại `http://localhost:3000`. *(Nếu chưa có `.env.local`, mặc định vẫn chạy chế độ mock để cả nhóm thấy dữ liệu mẫu ngay: 2 user, 2 task.)*
+Mở trình duyệt tại `http://localhost:3000`. *(Giao diện dùng localStorage mẫu khi `NEXT_PUBLIC_UI_MOCK=true`, nên vẫn thấy dữ liệu mẫu dù chưa có `.env.local`. Riêng API `/api/tasks` cần `USE_MOCK=true` trong `.env.local` để trả dữ liệu giả; nếu thiếu sẽ trả `401 UNAUTHORIZED`.)*
 
 **Các lệnh kiểm tra trước khi mở PR (CI cũng chạy đúng 4 lệnh này):**
 
@@ -118,9 +123,9 @@ npx shadcn@latest add card input dialog
 | Bạn là | Đọc | Làm trước | File tạm ngày 1 cần thay |
 |---|---|---|---|
 | **Dũng** | `docs/CrowFlow-TaiLieu2-Dung.md` | Giữ khung + contract/mock; làm `src/app/api/tasks/`, `src/lib/zalo/`, webhook | `src/lib/store.ts` (giữ nguyên) |
-| **Huy** | `docs/CrowFlow-TaiLieu2-Huy.md` | `src/components/api.ts`, `/login`, `/register`, danh sách task | `src/app/(web)/page.tsx` (Prompt 3) |
+| **Huy** | `docs/CrowFlow-TaiLieu2-Huy.md` | Lớp gọi API ở `src/components/crowflow/`, `/login`, `/register`, danh sách task | `src/app/(web)/page.tsx` (Prompt 3) |
 | **Duyên** | `docs/CrowFlow-TaiLieu2-Duyen.md` | Lấy `GEMINI_API_KEY`, làm `extractTask`, test 8 câu | `src/lib/ai/extractTask.ts`, `src/lib/chat/handleChatMessage.ts` |
-| **Kiên** | Tài liệu 1 mục **d5, e2, g4, i** + checklist trong `docs/CrowFlow-TaiLieu2-Duyen.md` §7 | Tạo Sheet 3 tab, lấy service account, làm `sheetStore`, auth + Apps Script | `src/lib/sheets/sheetStore.ts`, `src/lib/auth/session.ts` |
+| **Kiên** | `docs/CrowFlow-TaiLieu2-Kien.md` + Tài liệu 1 mục **d5, e2, g4, i** | Tạo Sheet 3 tab, lấy service account, làm `sheetStore`, auth + Apps Script | `src/lib/sheets/sheetStore.ts`, `src/lib/auth/session.ts` |
 
 Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`, `ApiResponse`, `ExtractResult`); dữ liệu giả nằm ở `src/mocks/data.ts` và `src/mocks/mockStore.ts`. Khi ghép, đổi cả `USE_MOCK=false` và `NEXT_PUBLIC_UI_MOCK=false` trong `.env.local` và trên Vercel.
 
@@ -128,10 +133,10 @@ Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`,
 
 1. Kết nối repo đội trên [Vercel](https://vercel.com) (Framework Preset: **Next.js**, Node 22).
 2. Trong **Project Settings → Environment Variables**, nhập **mọi biến** trong `.env.example` với giá trị thật (xem Tài liệu 1 mục d7 & g4 để lấy khóa). Đặt `USE_MOCK=true` và `NEXT_PUBLIC_UI_MOCK=true` cho lần deploy đầu.
-3. Bấm **Deploy**, chép link Vercel dán vào `NEXT_PUBLIC_APP_URL` rồi **Redeploy** (bot dùng link này để gửi `/tasks/{id}`).
+3. Bấm **Deploy** (hoặc chạy `npx --yes vercel --prod`), chép link Vercel dán vào **`NEXT_PUBLIC_APP_URL` trên Vercel → Production** rồi **Redeploy** (bot dùng link này để gửi `/tasks/{id}`). Chỉ sửa `.env.local` trên máy thì không đổi được link bot trên mạng.
 4. Gắn webhook Zalo tới `https://<link-vercel>/api/zalo/webhook` theo [Tài liệu 2-Dũng, Prompt 6](docs/CrowFlow-TaiLieu2-Dung.md) (có `ZALO_WEBHOOK_SECRET`).
 5. Sau khi phần Sheet của Kiên merge, đổi `USE_MOCK=false` (và `NEXT_PUBLIC_UI_MOCK=false` khi API sẵn sàng) rồi Redeploy.
-6. Mỗi lần merge PR vào `main`, Vercel tự động deploy bản mới nhất.
+6. Sau khi vào **Vercel → Settings → Git → Connect Git Repository** (nhánh Production: `main`), mỗi lần merge PR vào `main` Vercel tự deploy bản mới nhất. Nếu chưa nối Git thì mỗi lần cập nhật chạy `npx --yes vercel --prod`.
 
 ## 4. Quy tắc làm việc & Vibe Coding
 
@@ -143,16 +148,16 @@ Contract đọc/ghi nằm ở `src/contracts/types.ts` (`Store`, `Task`, `User`,
 
 ---
 
-## Thông tin sản phẩm và đội (Cập nhật để bàn giao)
+## Thông tin sản phẩm và đội
 
-| Nội dung | Đội điền khi có thông tin |
+| Nội dung | Thông tin |
 |---|---|
-| Sản phẩm | Tên, người dùng, vấn đề, mục tiêu và các chức năng đã hoàn thành |
-| Hồ sơ bàn giao | Link repo, link Vercel deploy, slide tối đa 10 trang, video demo dự phòng tối đa 2 phút |
+| Sản phẩm | **CrowFlow** — web + bot Zalo giao việc và theo dõi tiến độ cho CLB ITSC. Admin giao việc qua bot/form web, người nhận báo "Đang làm", nộp link sang "Chờ kiểm tra", Admin duyệt "Hoàn thành". Dữ liệu lưu ở Google Sheets (3 tab `Users`, `Tasks`, `Pending`), không dùng database. |
+| Hồ sơ bàn giao | Repo: https://github.com/ITSC-PRJ/ITSCCommit-Team-3 · Web: https://crowflow.vercel.app · Slide (tối đa 10 trang) và video demo dự phòng (tối đa 2 phút): chuẩn bị ở WS3 |
 
 | Thành viên | Link GitHub cá nhân | Phần việc phụ trách |
 |---|---|---|
-| Thành viên 1 | Cập nhật | Cập nhật |
-| Thành viên 2 | Cập nhật | Cập nhật |
-| Thành viên 3 | Cập nhật | Cập nhật |
-| Thành viên 4 | Cập nhật | Cập nhật |
+| Dũng | https://github.com/WindyDo-coding | Khung dự án, contract/mock, API `/api/tasks`, webhook & gửi tin Zalo, deploy Vercel |
+| Huy | https://github.com/LeNhatHuy812 | Giao diện web (`src/app/(web)/`, `src/components/`), layout & CSS |
+| Duyên | https://github.com/duyennhm | Gemini `extractTask`, luồng hỏi y/n `handleChatMessage` |
+| Kiên | https://github.com/TKien2808 | Google Sheet `sheetStore`, đăng nhập/phiên, email & Apps Script |
