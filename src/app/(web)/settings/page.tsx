@@ -159,7 +159,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Section 1: Profile */}
-      <section className="soft-card rounded-2xl p-6 space-y-5">
+      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
@@ -198,7 +198,7 @@ export default function SettingsPage() {
                         setHexDraft(hex);
                       }}
                       className={cn(
-                        'inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 transition-[transform,opacity] duration-150 hover:scale-105',
+                        'inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 transition-[transform,opacity] duration-150 hover:scale-105',
                         selected
                           ? 'ring-2 ring-offset-2 ring-accent ring-offset-card opacity-100'
                           : 'opacity-85 hover:opacity-100'
@@ -215,7 +215,7 @@ export default function SettingsPage() {
                   aria-expanded={customPickerOpen}
                   onClick={() => setCustomPickerOpen((v) => !v)}
                   className={cn(
-                    'inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors',
+                    'inline-flex h-10 sm:h-8 items-center gap-2 rounded-full border px-3.5 sm:px-3 text-xs font-medium transition-colors',
                     customPickerOpen
                       ? 'border-[var(--accent-border)] bg-accent-soft text-accent'
                       : 'border-hairline bg-raised text-ink-secondary hover:border-[var(--border-strong)] hover:text-ink-primary'
@@ -240,7 +240,7 @@ export default function SettingsPage() {
                 };
                 return (
                   <div className="floating-panel rounded-xl p-4 space-y-3.5 max-w-md">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <div className="flex items-center gap-2.5">
                         <span
                           className="h-8 w-8 rounded-lg border border-white/20 shrink-0"
@@ -248,7 +248,7 @@ export default function SettingsPage() {
                         />
                         <div>
                           <p className="text-xs font-medium text-ink-primary">Tự chọn màu</p>
-                          <p className="text-[11px] text-ink-muted">Kéo thanh màu hoặc nhập mã Hex</p>
+                          <p className="text-xs text-ink-muted">Kéo thanh màu hoặc nhập mã Hex</p>
                         </div>
                       </div>
                       <input
@@ -263,13 +263,13 @@ export default function SettingsPage() {
                           setHexDraft(v);
                           if (/^#[0-9A-F]{6}$/.test(v)) setAvatarColor(v);
                         }}
-                        className="input-field h-8 w-24 rounded-lg px-2.5 text-center font-mono text-xs uppercase tabular-nums"
+                        className="input-field h-10 sm:h-8 w-24 rounded-lg px-2.5 text-center font-mono text-sm sm:text-xs uppercase tabular-nums"
                       />
                     </div>
 
-                    <div className="space-y-2.5">
-                      <label className="block space-y-1">
-                        <div className="flex justify-between text-[11px] text-ink-muted">
+                    <div className="space-y-3">
+                      <label className="block space-y-1.5">
+                        <div className="flex justify-between text-xs text-ink-muted">
                           <span>Tông màu (Hue)</span>
                           <span className="font-mono tabular-nums">{h}°</span>
                         </div>
@@ -281,7 +281,7 @@ export default function SettingsPage() {
                           max={360}
                           value={h}
                           onChange={(e) => applyHsl(Number(e.target.value), s, l)}
-                          className="h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
                           style={{
                             background:
                               'linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #5856d6, #af52de, #ff2d55, #ff3b30)',
@@ -289,8 +289,8 @@ export default function SettingsPage() {
                         />
                       </label>
 
-                      <label className="block space-y-1">
-                        <div className="flex justify-between text-[11px] text-ink-muted">
+                      <label className="block space-y-1.5">
+                        <div className="flex justify-between text-xs text-ink-muted">
                           <span>Độ bão hòa</span>
                           <span className="font-mono tabular-nums">{s}%</span>
                         </div>
@@ -302,15 +302,15 @@ export default function SettingsPage() {
                           max={100}
                           value={s}
                           onChange={(e) => applyHsl(h, Number(e.target.value), l)}
-                          className="h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
                           style={{
                             background: `linear-gradient(90deg, hsl(${h}, 15%, ${l}%), hsl(${h}, 100%, ${l}%))`,
                           }}
                         />
                       </label>
 
-                      <label className="block space-y-1">
-                        <div className="flex justify-between text-[11px] text-ink-muted">
+                      <label className="block space-y-1.5">
+                        <div className="flex justify-between text-xs text-ink-muted">
                           <span>Độ sáng</span>
                           <span className="font-mono tabular-nums">{l}%</span>
                         </div>
@@ -322,7 +322,7 @@ export default function SettingsPage() {
                           max={75}
                           value={l}
                           onChange={(e) => applyHsl(h, s, Number(e.target.value))}
-                          className="h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
                           style={{
                             background: `linear-gradient(90deg, hsl(${h}, ${s}%, 20%), hsl(${h}, ${s}%, 50%), hsl(${h}, ${s}%, 75%))`,
                           }}
@@ -345,7 +345,7 @@ export default function SettingsPage() {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
             <div>
@@ -357,7 +357,7 @@ export default function SettingsPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
             <div>
@@ -368,7 +368,7 @@ export default function SettingsPage() {
                 id="settings-position"
                 value={position}
                 onChange={(e) => setPosition(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               >
                 {CLUB_POSITIONS.map((pos) => (
                   <option key={pos} value={pos} className="bg-card text-ink-primary">
@@ -387,7 +387,7 @@ export default function SettingsPage() {
                 value={avatarUrl}
                 onChange={(e) => setAvatarUrl(e.target.value)}
                 placeholder="https://..."
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
           </div>
@@ -399,7 +399,7 @@ export default function SettingsPage() {
           )}
 
           <div className="flex justify-end">
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="w-full sm:w-auto">
               Lưu thay đổi
             </Button>
           </div>
@@ -407,7 +407,7 @@ export default function SettingsPage() {
       </section>
 
       {/* Section 2: Password */}
-      <section className="soft-card rounded-2xl p-6 space-y-5">
+      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-3 border-b border-hairline pb-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
@@ -421,7 +421,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setShowPwd((v) => !v)}
-            className="inline-flex h-8 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs text-ink-secondary hover:text-ink-primary"
+            className="inline-flex h-10 sm:h-8 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs text-ink-secondary hover:text-ink-primary"
           >
             {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
             {showPwd ? 'Ẩn' : 'Hiện'}
@@ -440,7 +440,7 @@ export default function SettingsPage() {
                 autoComplete="current-password"
                 value={currentPwd}
                 onChange={(e) => setCurrentPwd(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
             <div>
@@ -453,8 +453,8 @@ export default function SettingsPage() {
                 autoComplete="new-password"
                 value={newPwd}
                 onChange={(e) => setNewPwd(e.target.value)}
-                placeholder="Tối thiểu 6 ký tự"
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                placeholder="Từ 8 đến 128 ký tự"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
             <div>
@@ -467,7 +467,7 @@ export default function SettingsPage() {
                 autoComplete="new-password"
                 value={confirmPwd}
                 onChange={(e) => setConfirmPwd(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
           </div>
@@ -479,7 +479,7 @@ export default function SettingsPage() {
           )}
 
           <div className="flex justify-end">
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="secondary" className="w-full sm:w-auto">
               Cập nhật mật khẩu
             </Button>
           </div>

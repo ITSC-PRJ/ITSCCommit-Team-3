@@ -47,7 +47,7 @@ export function Modal({ open, onClose, title, description, size = 'md', children
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+      className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -63,7 +63,7 @@ export function Modal({ open, onClose, title, description, size = 'md', children
           sizeClasses[size]
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-hairline px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-hairline px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 id="modal-title" className="text-lg font-medium text-ink-primary">
               {title}
@@ -76,12 +76,12 @@ export function Modal({ open, onClose, title, description, size = 'md', children
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink-primary transition-colors"
+            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink-primary transition-colors"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {children}
         </div>
       </div>

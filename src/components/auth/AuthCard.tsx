@@ -22,14 +22,17 @@ export function AuthCard({ initialMode }: AuthCardProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [showPwd, setShowPwd] = useState(false);
 
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
   const [loginError, setLoginError] = useState('');
 
+  const [regUsername, setRegUsername] = useState('');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regPosition, setRegPosition] = useState<string>('Ban Chuyên môn');
+  const [regSubmitting, setRegSubmitting] = useState(false);
   const [regError, setRegError] = useState('');
 
   const switchMode = (next: 'login' | 'register') => {
@@ -42,48 +45,77 @@ export function AuthCard({ initialMode }: AuthCardProps) {
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
-    if (!loginEmail.trim() || !loginPassword) {
-      setLoginError('Vui lòng nhập đầy đủ email và mật khẩu');
+    const cleanId = loginIdentifier.trim();
+    if (!cleanId || !loginPassword) {
+      setLoginError('Vui lòng nhập đầy đủ tài khoản và mật khẩu.');
       return;
     }
-    const res = login(loginEmail, loginPassword);
-    if (!res.ok) {
-      setLoginError(res.error ?? 'Không thể đăng nhập');
-      return;
+    setLoginSubmitting(true);
+    try {
+      const res = login(cleanId, loginPassword);
+      if (!res.ok) {
+        setLoginError(res.error ?? 'Không thể đăng nhập');
+        return;
+      }
+      router.push('/');
+    } finally {
+      setLoginSubmitting(false);
     }
-    router.push('/');
   };
 
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setRegError('');
-    if (!regName.trim()) {
-      setRegError('Vui lòng nhập họ tên đầy đủ');
+    const cleanUsername = regUsername.trim().toLowerCase();
+    const cleanName = regName.normalize('NFC').trim();
+    const cleanEmail = regEmail.trim().toLowerCase();
+
+    if (!cleanUsername || !cleanName || !cleanEmail || !regPassword) {
+      setRegError('Vui lòng nhập đầy đủ tên đăng nhập, email, mật khẩu và tên hiển thị.');
       return;
     }
-    if (!regEmail.includes('@')) {
-      setRegError('Vui lòng nhập địa chỉ Gmail hợp lệ');
+    if (!/^[a-z0-9._-]{3,32}$/.test(cleanUsername)) {
+      setRegError(
+        'Tên đăng nhập gồm 3–32 ký tự chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.'
+      );
       return;
     }
-    if (regPassword.length < 6) {
-      setRegError('Mật khẩu cần tối thiểu 6 ký tự');
+    if (cleanName.length > 50) {
+      setRegError('Tên hiển thị tối đa 50 ký tự.');
       return;
     }
-    const res = register({
-      name: regName,
-      email: regEmail,
-      password: regPassword,
-      position: regPosition,
-    });
-    if (!res.ok) {
-      setRegError(res.error ?? 'Không thể đăng ký');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setRegError('Email không đúng định dạng.');
       return;
     }
-    router.push('/');
+    if (regPassword.length < 8 || regPassword.length > 128) {
+      setRegError('Mật khẩu phải có từ 8 đến 128 ký tự.');
+      return;
+    }
+    setRegSubmitting(true);
+    try {
+      const res = register({
+        username: cleanUsername,
+        name: cleanName,
+        email: cleanEmail,
+        password: regPassword,
+        position: regPosition,
+      });
+      if (!res.ok) {
+        setRegError(res.error ?? 'Không thể đăng ký');
+        return;
+      }
+      setLoginIdentifier(cleanUsername);
+      setLoginPassword('');
+      setRegPassword('');
+      switchMode('login');
+    } finally {
+      setRegSubmitting(false);
+    }
   };
 
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center px-4 py-12">
+    <div className="relative flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-16 sm:py-12">
       {/* Subtle faceted stars from the cosmic background, exclusive to login/register */}
       <svg
         aria-hidden="true"
@@ -125,12 +157,12 @@ export function AuthCard({ initialMode }: AuthCardProps) {
         </g>
       </svg>
 
-      <div className="absolute top-6 right-6 z-20">
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
         <button
           type="button"
           onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+          className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
         >
           {theme === 'dark' ? (
             <Sun className="h-4 w-4" strokeWidth={1.5} />
@@ -155,7 +187,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
         <div className="relative">
           <AuthOwlPeekHead eyesClosed={showPwd} />
           <AuthOwlPeekHands />
-          <div className="soft-card relative z-10 rounded-2xl p-6 pt-7">
+          <div className="soft-card relative z-10 rounded-2xl p-4 pt-6 sm:p-6 sm:pt-7">
           <div
             className="relative mb-6 grid grid-cols-2 rounded-xl bg-raised border border-hairline p-1"
             role="tablist"
@@ -174,7 +206,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
               aria-selected={mode === 'login'}
               onClick={() => switchMode('login')}
               className={cn(
-                'relative z-10 h-9 rounded-lg text-sm font-medium transition-colors',
+                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors',
                 mode === 'login' ? 'text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
@@ -186,7 +218,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
               aria-selected={mode === 'register'}
               onClick={() => switchMode('register')}
               className={cn(
-                'relative z-10 h-9 rounded-lg text-sm font-medium transition-colors',
+                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors',
                 mode === 'register' ? 'text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
@@ -197,17 +229,19 @@ export function AuthCard({ initialMode }: AuthCardProps) {
           {mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4" noValidate>
               <div>
-                <label htmlFor="login-email" className="mb-2 block text-xs font-medium text-ink-secondary">
-                  Gmail
+                <label htmlFor="login-identifier" className="mb-2 block text-xs font-medium text-ink-secondary">
+                  Username hoặc email
                 </label>
                 <input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="ten@itsc.edu.vn"
-                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                  id="login-identifier"
+                  name="identifier"
+                  type="text"
+                  autoComplete="username"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  placeholder="vd: dung hoặc dung@itsc.edu.vn"
+                  className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                  disabled={loginSubmitting}
                 />
               </div>
 
@@ -223,13 +257,14 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
-                    className="input-field h-10 w-full rounded-lg pl-3 pr-10 text-sm"
+                    className="input-field h-11 sm:h-10 w-full rounded-lg pl-3 pr-11 sm:pr-10 text-sm"
+                    disabled={loginSubmitting}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPwd((v) => !v)}
                     aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
+                    className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                   >
                     {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
                   </button>
@@ -242,40 +277,69 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 </p>
               )}
 
-              <Button type="submit" variant="primary" size="lg" className="w-full">
-                Đăng nhập
-                <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={loginSubmitting}
+                className="w-full"
+              >
+                {loginSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                {!loginSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} />}
               </Button>
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-4" noValidate>
-              <div>
-                <label htmlFor="reg-name" className="mb-2 block text-xs font-medium text-ink-secondary">
-                  Họ tên
-                </label>
-                <input
-                  id="reg-name"
-                  type="text"
-                  autoComplete="name"
-                  value={regName}
-                  onChange={(e) => setRegName(e.target.value)}
-                  placeholder="Nguyễn Văn An"
-                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="reg-username" className="mb-2 block text-xs font-medium text-ink-secondary">
+                    Username
+                  </label>
+                  <input
+                    id="reg-username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    value={regUsername}
+                    onChange={(e) => setRegUsername(e.target.value)}
+                    placeholder="vd: nhat.huy"
+                    className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                    disabled={regSubmitting}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="reg-name" className="mb-2 block text-xs font-medium text-ink-secondary">
+                    Tên hiển thị
+                  </label>
+                  <input
+                    id="reg-name"
+                    name="displayName"
+                    type="text"
+                    autoComplete="name"
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    placeholder="Nguyễn Văn An"
+                    className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                    disabled={regSubmitting}
+                  />
+                </div>
               </div>
 
               <div>
                 <label htmlFor="reg-email" className="mb-2 block text-xs font-medium text-ink-secondary">
-                  Gmail
+                  Email
                 </label>
                 <input
                   id="reg-email"
+                  name="email"
                   type="email"
                   autoComplete="email"
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="an.nguyen@gmail.com"
-                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                  className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                  disabled={regSubmitting}
                 />
               </div>
 
@@ -290,14 +354,15 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="Tối thiểu 6 ký tự"
-                    className="input-field h-10 w-full rounded-lg pl-3 pr-10 text-sm"
+                    placeholder="Từ 8 đến 128 ký tự"
+                    className="input-field h-11 sm:h-10 w-full rounded-lg pl-3 pr-11 sm:pr-10 text-sm"
+                    disabled={regSubmitting}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPwd((v) => !v)}
                     aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
+                    className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                   >
                     {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
                   </button>
@@ -312,7 +377,8 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                   id="reg-position"
                   value={regPosition}
                   onChange={(e) => setRegPosition(e.target.value)}
-                  className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                  className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                  disabled={regSubmitting}
                 >
                   {CLUB_POSITIONS.map((pos) => (
                     <option key={pos} value={pos} className="bg-card text-ink-primary">
@@ -328,17 +394,23 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 </p>
               )}
 
-              <Button type="submit" variant="primary" size="lg" className="w-full">
-                Tạo tài khoản
-                <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={regSubmitting}
+                className="w-full"
+              >
+                {regSubmitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+                {!regSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} />}
               </Button>
             </form>
           )}
         </div>
         </div>
 
-        <p className="mt-5 text-center text-xs text-ink-muted">
-          <Link href="/" className="hover:text-ink-primary transition-colors">
+        <p className="mt-5 text-center text-sm sm:text-xs text-ink-muted">
+          <Link href="/" className="inline-flex min-h-10 items-center px-2 hover:text-ink-primary transition-colors">
             Quay lại Trang chủ CrowFlow
           </Link>
         </p>

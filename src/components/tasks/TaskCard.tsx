@@ -48,7 +48,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
   return (
     <article
       className={cn(
-        'soft-card rounded-2xl p-5 space-y-4 transition-colors duration-200',
+        'soft-card rounded-2xl p-4 sm:p-5 space-y-4 transition-colors duration-200',
         task.hasUnreadChanges && 'border-[#16a34a]/40 dark:border-[#4cc38a]/40'
       )}
     >
@@ -62,7 +62,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
               {formatDateTimeVN(task.deadline)}
             </span>
           </div>
-          <h3 className="text-base font-medium leading-snug text-ink-primary">
+          <h3 className="text-base font-medium leading-snug text-ink-primary break-words">
             {task.titleHighlighted ? (
               <mark className="diff-highlight">{task.title}</mark>
             ) : (
@@ -109,7 +109,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
           )}
           <Link
             href={`/tasks/${task.id}`}
-            className="inline-flex h-9 sm:h-8 items-center gap-1 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex h-10 sm:h-8 items-center gap-1 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             Chi tiết
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />

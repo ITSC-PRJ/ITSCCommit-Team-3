@@ -99,14 +99,14 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         <ProjectCodeChip code={project.code} />
       </div>
 
-      <section className="soft-card rounded-2xl p-6 space-y-5">
+      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <TaskStatusBadge status={task.status} />
               {task.hasUnreadChanges && <UpdatedBadge />}
             </div>
-            <h1 className="text-2xl font-medium text-ink-primary">
+            <h1 className="text-xl sm:text-2xl font-medium text-ink-primary break-words">
               {task.titleHighlighted ? (
                 <mark className="diff-highlight">{task.title}</mark>
               ) : (
@@ -127,11 +127,12 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                 aria-label="Cập nhật trạng thái task"
                 value={task.status}
                 onChange={(e) => updateTaskStatus(task.id, e.target.value as TaskStatus)}
-                className="input-field h-8 rounded-lg px-3 text-xs font-medium"
+                className="input-field h-10 sm:h-8 rounded-lg px-3 text-xs font-medium"
               >
-                <option value="todo" className="bg-card text-ink-primary">Chưa làm</option>
-                <option value="in_progress" className="bg-card text-ink-primary">Đang làm</option>
-                <option value="completed" className="bg-card text-ink-primary">Hoàn thành</option>
+                <option value="Đã giao" className="bg-card text-ink-primary">Đã giao</option>
+                <option value="Đang làm" className="bg-card text-ink-primary">Đang làm</option>
+                <option value="Chờ kiểm tra" className="bg-card text-ink-primary">Chờ kiểm tra</option>
+                <option value="Hoàn thành" className="bg-card text-ink-primary">Hoàn thành</option>
               </select>
             )}
             {canClear && task.hasUnreadChanges && (
@@ -162,7 +163,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         <CountdownBar
           deadlineISO={task.deadline}
           createdAtISO={task.createdAt}
-          isCompleted={task.status === 'completed'}
+          isCompleted={task.status === 'Hoàn thành'}
           label="Deadline task"
           compact
         />

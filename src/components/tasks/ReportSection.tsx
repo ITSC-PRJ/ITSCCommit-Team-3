@@ -100,7 +100,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="soft-card rounded-2xl p-5 space-y-4">
+      <form onSubmit={handleSubmit} className="soft-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className={cn('grid grid-cols-1 gap-4', !fixedTaskId && 'sm:grid-cols-2')}>
           {!fixedTaskId && (
             <div>
@@ -111,7 +111,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
                 id="report-task"
                 value={selectedTaskId}
                 onChange={(e) => setSelectedTaskId(e.target.value)}
-                className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               >
                 {tasks.length === 0 ? (
                   <option value="">Dự án chưa có task nào</option>
@@ -141,7 +141,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
                 placeholder="https://www.figma.com/file/..."
-                className="input-field h-10 w-full rounded-lg pl-9 pr-3 text-sm"
+                className="input-field h-11 sm:h-10 w-full rounded-lg pl-9 pr-3 text-sm"
               />
             </div>
           </div>
@@ -172,7 +172,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
             />
             <label
               htmlFor="report-file-upload"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-primary hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+              className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-primary hover:border-[var(--border-strong)] cursor-pointer transition-colors"
             >
               <Paperclip className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
               Chọn tệp (mô phỏng)
@@ -199,7 +199,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
             )}
           </div>
 
-          <Button type="submit" variant="primary" size="md" disabled={tasks.length === 0}>
+          <Button type="submit" variant="primary" size="md" disabled={tasks.length === 0} className="w-full sm:w-auto">
             <Send className="h-4 w-4" strokeWidth={1.5} />
             Gửi báo cáo
           </Button>
@@ -218,7 +218,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
             type="button"
             onClick={() => setFilterTaskId('all')}
             className={cn(
-              'h-9 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
+              'h-10 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
               filterTaskId === 'all'
                 ? 'active-step'
                 : 'border-hairline bg-card text-ink-secondary hover:text-ink-primary'
@@ -234,7 +234,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
                 type="button"
                 onClick={() => setFilterTaskId(t.id)}
                 className={cn(
-                  'h-9 sm:h-8 max-w-full sm:max-w-[240px] truncate rounded-lg border px-3 text-xs font-medium transition-colors',
+                  'h-10 sm:h-8 max-w-full sm:max-w-[240px] truncate rounded-lg border px-3 text-xs font-medium transition-colors',
                   filterTaskId === t.id
                     ? 'active-step'
                     : 'border-hairline bg-card text-ink-secondary hover:text-ink-primary'
@@ -252,7 +252,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
           const author = userMap.get(report.authorId);
           const task = taskMap.get(report.taskId);
           return (
-            <div key={report.id} className="soft-card rounded-2xl p-5 space-y-3">
+            <div key={report.id} className="soft-card rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   {author && (

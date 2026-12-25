@@ -62,9 +62,10 @@ interface AppContextValue {
   setTheme: (theme: ThemeMode) => void;
   addToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
+  login: (identifier: string, password: string) => { ok: boolean; error?: string };
   loginDemo: (preset?: DemoRolePreset) => void;
   register: (payload: {
+    username: string;
     name: string;
     email: string;
     password: string;
@@ -87,6 +88,7 @@ interface AppContextValue {
     title: string;
     description: string;
     deadline: string;
+    assignee?: string;
     assigneeIds: string[];
     checklistMarkdown: string;
   }) => { ok: boolean; task?: Task };
@@ -149,7 +151,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as PersistedState;
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.projects)) {
-          setState(parsed);
+          const legacyStatusMap: Record<string, TaskStatus> = {
+            todo: 'Đã giao',
+            in_progress: 'Đang làm',
+            completed: 'Hoàn thành',
+          };
+          const normalizedUsers = parsed.users.map((u) => ({
+            ...u,
+            username:
+              u.username?.trim().toLowerCase() ||
+              u.email.split('@')[0]?.replace(/[^a-z0-9._-]/gi, '').toLowerCase() ||
+              u.id,
+            displayName: u.displayName?.trim() || u.name,
+          }));
+          const normalizedTasks = Array.isArray(parsed.tasks)
+            ? parsed.tasks.map((t) => ({
+                ...t,
+                status: legacyStatusMap[t.status as string] ?? t.status,
+              }))
+            : [];
+          setState({
+            ...parsed,
+            users: normalizedUsers,
+            tasks: normalizedTasks,
+          });
           setHydrated(true);
           return;
         }
@@ -310,19 +335,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    (email: string, password: string) => {
-      const normalized = email.trim().toLowerCase();
-      const found = state.users.find((u) => u.email.toLowerCase() === normalized);
+    (identifier: string, password: string) => {
+      const normalized = identifier.trim().toLowerCase();
+      const found = state.users.find(
+        (u) =>
+          u.username.toLowerCase() === normalized || u.email.toLowerCase() === normalized
+      );
       if (!found) {
-        return { ok: false, error: 'Không tìm thấy tài khoản với email này.' };
+        return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
       }
       if (found.password !== password) {
-        return { ok: false, error: 'Mật khẩu chưa chính xác. Mật khẩu mẫu là itsc2026.' };
+        return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
       }
       setState((prev) => ({ ...prev, currentUserId: found.id }));
       addToast({
         title: 'Đăng nhập thành công',
-        description: `Đang làm việc dưới tài khoản ${found.name}.`,
+        description: `Đang làm việc dưới tài khoản ${found.displayName || found.name}.`,
         variant: 'success',
       });
       return { ok: true };
@@ -346,20 +374,64 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    (payload: { name: string; email: string; password: string; position: ClubPosition }) => {
+    (payload: {
+      username: string;
+      name: string;
+      email: string;
+      password: string;
+      position: ClubPosition;
+    }) => {
+      const username = payload.username.trim().toLowerCase();
       const email = payload.email.trim().toLowerCase();
+      const cleanName = payload.name.normalize('NFC').trim();
+      if (!username || !email || !payload.password || !cleanName) {
+        return {
+          ok: false,
+          error: 'Vui lòng nhập đầy đủ tên đăng nhập, email, mật khẩu và tên hiển thị.',
+        };
+      }
+      if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+        return {
+          ok: false,
+          error:
+            'Tên đăng nhập gồm 3–32 ký tự chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.',
+        };
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return { ok: false, error: 'Email không đúng định dạng.' };
+      }
+      if (cleanName.length > 50) {
+        return { ok: false, error: 'Tên hiển thị tối đa 50 ký tự.' };
+      }
+      if (payload.password.length < 8 || payload.password.length > 128) {
+        return { ok: false, error: 'Mật khẩu phải có từ 8 đến 128 ký tự.' };
+      }
+      if (state.users.some((u) => u.username.toLowerCase() === username)) {
+        return { ok: false, error: 'Tên đăng nhập đã tồn tại.' };
+      }
       if (state.users.some((u) => u.email.toLowerCase() === email)) {
-        return { ok: false, error: 'Email này đã được đăng ký trước đó.' };
+        return { ok: false, error: 'Email đã được đăng ký.' };
+      }
+      if (
+        state.users.some(
+          (u) =>
+            (u.displayName || u.name).normalize('NFC').trim().toLowerCase() ===
+            cleanName.toLowerCase()
+        )
+      ) {
+        return { ok: false, error: 'Tên hiển thị đã tồn tại.' };
       }
       const newUser: User = {
         id: uid('u'),
-        name: payload.name.trim(),
+        username,
+        displayName: cleanName,
+        name: cleanName,
         email,
         password: payload.password,
         position: payload.position,
         role: 'member',
         avatarColor: AVATAR_COLORS[state.users.length % AVATAR_COLORS.length],
-        zaloCode: generateZaloCode(payload.name),
+        zaloCode: generateZaloCode(cleanName),
         zaloLinked: false,
         joinedAt: new Date().toISOString(),
         inClub: false,
@@ -367,11 +439,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         users: [...prev.users, newUser],
-        currentUserId: newUser.id,
       }));
       addToast({
-        title: 'Đăng ký hoàn tất',
-        description: `Chào mừng ${newUser.name} gia nhập CrowFlow ITSC.`,
+        title: 'Đăng ký thành công',
+        description: 'Bạn có thể đăng nhập bằng tài khoản vừa tạo.',
         variant: 'success',
       });
       return { ok: true };
@@ -503,18 +574,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       title: string;
       description: string;
       deadline: string;
+      assignee?: string;
       assigneeIds: string[];
       checklistMarkdown: string;
     }) => {
       const checklist = parseChecklistMarkdown(payload.checklistMarkdown, [], false);
+      const firstAssigneeUser = state.users.find((u) => u.id === payload.assigneeIds[0]);
       const task: Task = {
         id: uid('task'),
         projectId: payload.projectId,
         title: payload.title.trim(),
         description: payload.description.trim(),
         deadline: payload.deadline,
-        status: 'todo',
+        status: 'Đã giao',
+        assignee: payload.assignee ?? firstAssigneeUser?.username ?? '',
         assigneeIds: payload.assigneeIds,
+        progressNote: '',
+        submissionUrl: '',
+        createdBy: currentUser?.username ?? '',
         checklist,
         hasUnreadChanges: false,
         createdAt: new Date().toISOString(),
@@ -542,7 +619,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true, task };
     },
-    [state.projects, currentUser, addToast]
+    [state.projects, state.users, currentUser, addToast]
   );
 
   const updateTaskWithDiff = useCallback(
@@ -644,9 +721,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const done = nextChecklist.filter((c) => c.completed).length;
         let status: TaskStatus = t.status;
         if (total > 0) {
-          if (done === total) status = 'completed';
-          else if (done > 0) status = 'in_progress';
-          else status = 'todo';
+          if (done === total) status = 'Hoàn thành';
+          else if (done > 0) status = 'Đang làm';
+          else status = 'Đã giao';
         }
         return { ...t, checklist: nextChecklist, status };
       }),
@@ -893,8 +970,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (currentUser.password !== currentPassword) {
         return { ok: false, error: 'Mật khẩu hiện tại không đúng.' };
       }
-      if (newPassword.length < 6) {
-        return { ok: false, error: 'Mật khẩu mới cần tối thiểu 6 ký tự.' };
+      if (newPassword.length < 8 || newPassword.length > 128) {
+        return { ok: false, error: 'Mật khẩu mới phải có từ 8 đến 128 ký tự.' };
       }
       setState((prev) => ({
         ...prev,

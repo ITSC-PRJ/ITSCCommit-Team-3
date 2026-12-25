@@ -120,6 +120,7 @@ export interface TaskEditPayload {
   title: string;
   description: string;
   deadline: string;
+  assignee?: string;
   assigneeIds: string[];
   checklistMarkdown: string;
 }
@@ -156,9 +157,9 @@ export function applyTaskEditWithHighlights(
   const doneChecks = nextChecklist.filter((c) => c.completed).length;
   let nextStatus = prevTask.status;
   if (totalChecks > 0 && doneChecks === totalChecks) {
-    nextStatus = 'completed';
-  } else if (totalChecks > 0 && doneChecks < totalChecks && prevTask.status === 'completed') {
-    nextStatus = 'in_progress';
+    nextStatus = 'Hoàn thành';
+  } else if (totalChecks > 0 && doneChecks < totalChecks && prevTask.status === 'Hoàn thành') {
+    nextStatus = 'Đang làm';
   }
 
   return {
@@ -168,6 +169,7 @@ export function applyTaskEditWithHighlights(
     description: nextDesc,
     highlightedDescriptionSegments: segments,
     deadline: updates.deadline,
+    assignee: updates.assignee ?? prevTask.assignee,
     assigneeIds: updates.assigneeIds,
     checklist: nextChecklist,
     status: nextStatus,

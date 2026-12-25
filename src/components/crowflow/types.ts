@@ -1,4 +1,6 @@
-export type SystemRole = 'admin' | 'member';
+import type { Role as ContractRole, TaskStatus as ContractTaskStatus } from '@/contracts/types';
+
+export type SystemRole = ContractRole;
 
 export const CLUB_POSITIONS = [
   'Chủ nhiệm CLB',
@@ -16,6 +18,8 @@ export type ClubPosition = (typeof CLUB_POSITIONS)[number] | string;
 
 export interface User {
   id: string;
+  username: string;
+  displayName?: string;
   name: string;
   email: string;
   password: string;
@@ -23,6 +27,7 @@ export interface User {
   role: SystemRole;
   avatarColor: string;
   avatarUrl?: string;
+  zaloId?: string;
   zaloCode: string;
   zaloLinked: boolean;
   joinedAt: string;
@@ -44,7 +49,7 @@ export interface Project {
   createdAt: string;
 }
 
-export type TaskStatus = 'todo' | 'in_progress' | 'completed';
+export type TaskStatus = ContractTaskStatus;
 
 export interface ChecklistItem {
   id: string;
@@ -67,7 +72,11 @@ export interface Task {
   highlightedDescriptionSegments?: DiffSegment[];
   deadline: string;
   status: TaskStatus;
+  assignee?: string;
   assigneeIds: string[];
+  progressNote?: string;
+  submissionUrl?: string;
+  createdBy?: string;
   checklist: ChecklistItem[];
   hasUnreadChanges: boolean;
   lastUpdatedAt?: string;
