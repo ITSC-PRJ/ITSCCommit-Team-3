@@ -403,8 +403,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (cleanName.length > 50) {
         return { ok: false, error: 'Tên hiển thị tối đa 50 ký tự.' };
       }
-      if (payload.password.length < 8 || payload.password.length > 128) {
-        return { ok: false, error: 'Mật khẩu phải có từ 8 đến 128 ký tự.' };
+      if (payload.password.length < 8) {
+        return { ok: false, error: 'Mật khẩu phải có từ 8 ký tự trở lên.' };
+      }
+      if (payload.password.length > 128) {
+        return { ok: false, error: 'Mật khẩu tối đa 128 ký tự.' };
       }
       if (state.users.some((u) => u.username.toLowerCase() === username)) {
         return { ok: false, error: 'Tên đăng nhập đã tồn tại.' };
@@ -970,8 +973,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (currentUser.password !== currentPassword) {
         return { ok: false, error: 'Mật khẩu hiện tại không đúng.' };
       }
-      if (newPassword.length < 8 || newPassword.length > 128) {
-        return { ok: false, error: 'Mật khẩu mới phải có từ 8 đến 128 ký tự.' };
+      if (newPassword.length < 8) {
+        return { ok: false, error: 'Mật khẩu mới phải có từ 8 ký tự trở lên.' };
+      }
+      if (newPassword.length > 128) {
+        return { ok: false, error: 'Mật khẩu mới tối đa 128 ký tự.' };
       }
       setState((prev) => ({
         ...prev,

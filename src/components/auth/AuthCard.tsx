@@ -88,8 +88,12 @@ export function AuthCard({ initialMode }: AuthCardProps) {
       setRegError('Email không đúng định dạng.');
       return;
     }
-    if (regPassword.length < 8 || regPassword.length > 128) {
-      setRegError('Mật khẩu phải có từ 8 đến 128 ký tự.');
+    if (regPassword.length < 8) {
+      setRegError('Mật khẩu phải có từ 8 ký tự trở lên.');
+      return;
+    }
+    if (regPassword.length > 128) {
+      setRegError('Mật khẩu tối đa 128 ký tự.');
       return;
     }
     setRegSubmitting(true);
@@ -354,7 +358,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="Từ 8 đến 128 ký tự"
+                    placeholder="Từ 8 ký tự trở lên"
                     className="input-field h-11 sm:h-10 w-full rounded-lg pl-3 pr-11 sm:pr-10 text-sm"
                     disabled={regSubmitting}
                   />

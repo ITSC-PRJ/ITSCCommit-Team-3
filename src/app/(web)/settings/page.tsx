@@ -105,7 +105,7 @@ export default function SettingsPage() {
       <div className="soft-card rounded-2xl p-8 text-center max-w-md mx-auto my-8 space-y-3">
         <h1 className="text-lg font-medium text-ink-primary">Chưa đăng nhập</h1>
         <p className="text-sm text-ink-secondary">
-          Đăng nhập để xem cài đặt tài khoản và lấy mã liên kết Zalo Bot
+          Đăng nhập để xem cài đặt tài khoản
         </p>
       </div>
     );
