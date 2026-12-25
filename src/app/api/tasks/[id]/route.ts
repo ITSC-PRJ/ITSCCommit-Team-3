@@ -89,7 +89,8 @@ function pickPatch(body: Record<string, unknown>): { patch: TaskPatch } | { erro
       case "progressNote":
       case "submissionUrl": {
         if (typeof value !== "string") return { error: `${key} phải là chuỗi.` };
-        patch[key] = value;
+        // Chuẩn hóa ngay khi nhận để mọi bước validate/kiểm quyền dùng cùng một giá trị.
+        patch[key] = value.trim();
         break;
       }
       case "status": {
@@ -179,12 +180,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       return badRequest("Người nhận (assignee) không tồn tại.");
     }
   }
-
-  // Chuẩn hóa chuỗi trước khi kiểm tra quyền/lưu.
-  if (patch.title) patch.title = patch.title.trim();
-  if (patch.assignee) patch.assignee = patch.assignee.trim();
-  if (patch.deadline) patch.deadline = patch.deadline.trim();
-  if (patch.submissionUrl) patch.submissionUrl = patch.submissionUrl.trim();
 
   const permission = checkPatch(user, task, patch);
   if (!permission.ok) {

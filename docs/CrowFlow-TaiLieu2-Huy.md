@@ -149,7 +149,7 @@ Chạy `npm run dev`, mở `http://localhost:3000`. Trong `.env.local` để `NE
 **Mục tiêu:** mọi việc lấy dữ liệu nằm trong một file. Sau này đổi từ giả sang thật chỉ cần đổi một dòng cấu hình.
 
 ```text
-Viết src/components/api.ts ("use client" không cần). Có các hàm:
+Viết src/components/crowflow/api.ts ("use client" không cần). Có các hàm:
 register(input), login(login, password), logout(), getMe(), getUsers(), getTasks(), getTask(id), createTask(input), updateTask(id, patch), deleteTask(id).
 Đường dẫn: [dán bảng API].
 Khi process.env.NEXT_PUBLIC_UI_MOCK === "true": không gọi mạng, dùng bản sao của mockTasks và mockUsers trong bộ nhớ.
@@ -162,7 +162,7 @@ Khi false: gọi fetch thật. Nếu ok=false thì throw Error(error.message).
 ### Prompt 2: Đăng nhập, đăng ký
 
 ```text
-Viết src/app/(web)/login/page.tsx và register/page.tsx, dùng hàm trong "@/components/api".
+Viết src/app/(web)/login/page.tsx và register/page.tsx, dùng hàm trong "@/components/crowflow/api".
 Đăng nhập: ô "Username hoặc email", "Mật khẩu". Xong thì về "/".
 Đăng ký: username (chữ thường không dấu, không cách), email, tên hiển thị, mật khẩu (từ 8 ký tự). Xong thì về "/login".
 Nút bị khóa trong lúc gửi.

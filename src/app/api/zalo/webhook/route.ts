@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getStore } from "@/lib/store";
 import { handleChatMessage } from "@/lib/chat/handleChatMessage";
@@ -5,16 +6,23 @@ import { sendZaloMessage } from "@/lib/zalo/sendMessage";
 import type { IncomingMessage } from "@/contracts/types";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidSecret(headerSecret: string, secret: string): boolean {
+  const a = Buffer.from(headerSecret, "utf8");
+  const b = Buffer.from(secret, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export async function POST(request: Request) {
   const secret = process.env.ZALO_WEBHOOK_SECRET ?? "";
   const headerSecret = request.headers.get("x-bot-api-secret-token") ?? "";
 
-  if (!secret || headerSecret !== secret) {
+  if (!secret || !isValidSecret(headerSecret, secret)) {
     return NextResponse.json(
       { ok: false, error: { code: "FORBIDDEN", message: "Webhook secret không hợp lệ." } },
       { status: 403 },
@@ -30,7 +38,22 @@ export async function POST(request: Request) {
   }
 
   const update = isRecord(body) && body.result != null ? body.result : body;
-  console.log("[ZALO WEBHOOK] update:", JSON.stringify(update));
+  // Chỉ ghi metadata để tránh lưu nội dung tin nhắn và dữ liệu cá nhân vào log.
+  const meta = isRecord(update)
+    ? {
+        event_name: update.event_name,
+        message_id: isRecord(update.message) ? update.message.message_id : undefined,
+        chat_id:
+          isRecord(update.message) && isRecord(update.message.chat)
+            ? update.message.chat.id
+            : undefined,
+        text_length:
+          isRecord(update.message) && typeof update.message.text === "string"
+            ? update.message.text.length
+            : undefined,
+      }
+    : null;
+  console.log("[ZALO WEBHOOK] update:", meta);
 
   try {
     if (!isRecord(update)) {

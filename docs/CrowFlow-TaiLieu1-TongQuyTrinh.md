@@ -93,10 +93,10 @@ crowflow/
 │       ├── chat/               # Luồng hỏi y/n. Duyên
 │       ├── sheets/             # Đọc ghi Sheet. Kiên
 │       └── auth/               # Mật khẩu, phiên đăng nhập. Kiên
-├── apps-script/Code.gs         # Email và nhắc hạn. Kiên
+├── apps-script/Code.gs         # (Kiên tạo ở tuần 3) Email và nhắc hạn
 ├── .env.local                  # Mật khẩu, khóa bí mật. KHÔNG đưa lên GitHub
 ├── .env.example                # Mẫu tên biến, không có giá trị thật. Dũng
-└── package.json                # Danh sách thư viện. Chỉ Dũng sửa
+└── package.json                # Danh sách thư viện. Dũng giữ và KHÓA, đổi phải báo cả nhóm
 ```
 
 `[id]` nghĩa là "chỗ này thay bằng số", ví dụ `/tasks/15`. `(web)` chỉ để gom nhóm, không xuất hiện trong địa chỉ.

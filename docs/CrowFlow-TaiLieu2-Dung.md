@@ -31,18 +31,18 @@ Bạn làm **đường ống ở giữa**:
 ## 2. Checklist (21 giờ)
 
 ### Tuần 1 (28/12 – 3/1): 7 giờ
-- [ ] (2h) Khung dự án, đẩy lên GitHub, mời nhóm (Prompt 0)
+- [x] (2h) Khung dự án, đẩy lên GitHub, mời nhóm (Prompt 0)
 - [ ] (1h) Tạo bot Zalo, thử trong nhóm thật (Tài liệu 1, g4)
 - [ ] (1h) Ghi lại tin Zalo thật trông ra sao, báo Duyên
-- [ ] (1h) Luật phân quyền (Prompt 1)
-- [ ] (1h) API xem và tạo task (Prompt 2)
+- [x] (1h) Luật phân quyền (Prompt 1)
+- [x] (1h) API xem và tạo task (Prompt 2)
 - [ ] (1h) Họp ghép M1
 
 ### Tuần 2 (4/1 – 10/1): 7 giờ
-- [ ] (1h) API chi tiết, sửa, xóa (Prompt 3)
-- [ ] (1h) Gửi tin Zalo (Prompt 4)
-- [ ] (2h) Webhook (Prompt 5)
-- [ ] (1h) Đưa lên Vercel, gắn webhook (Prompt 6)
+- [x] (1h) API chi tiết, sửa, xóa (Prompt 3)
+- [x] (1h) Gửi tin Zalo (Prompt 4)
+- [x] (2h) Webhook (Prompt 5)
+- [ ] (1h) Đưa lên Vercel, gắn webhook (Prompt 6) — đã deploy Vercel; cần chạy lại `setWebhook` tới domain chính thức
 - [ ] (2h) Ghép M2
 
 ### Tuần 3 (11/1 – 17/1): 7 giờ
@@ -60,7 +60,7 @@ Bạn làm **đường ống ở giữa**:
 | `src/app/api/tasks/**` | |
 | `src/app/api/zalo/**` | |
 | `src/lib/zalo/**` | |
-| `package.json`, `.env.example` | Chỉ bạn sửa (đã cài sẵn `google-spreadsheet`, `google-auth-library`, `bcryptjs`, `jose`, `tsx`; `.env.example` theo d7) |
+| `package.json`, `.env.example` | Đã cài sẵn `google-spreadsheet`, `google-auth-library`, `bcryptjs`, `jose`, `tsx`; `.env.example` theo d7. Dũng giữ và **khóa**, đổi phải báo cả nhóm |
 | `src/contracts/`, `src/mocks/`, `src/lib/store.ts` | Đã tạo ngày 1 và **khóa**. Chỉ đổi khi cả nhóm đồng ý |
 
 **Không sửa** (sau ngày 1): `src/app/(web)/`, `src/components/`, `src/app/layout.tsx`, `src/app/globals.css` (Huy); `src/lib/ai/`, `src/lib/chat/` (Duyên); `src/lib/sheets/`, `src/lib/auth/`, `src/app/api/auth/`, `apps-script/` (Kiên).
@@ -208,10 +208,11 @@ Luật:
 - người khác: FORBIDDEN.
 - Người nhận chuyển sang "Chờ kiểm tra" thì link nộp (trong patch hoặc đã có) không được rỗng, nếu rỗng trả BAD_REQUEST.
 - submissionUrl nếu khác rỗng phải bắt đầu bằng http:// hoặc https://.
-Viết thêm src/app/api/tasks/permissions.test.ts chạy bằng "npx tsx", thử 6 trường hợp, in PASS hoặc FAIL từng dòng.
+- Kiểm tra quyền trước, mới kiểm tra link nộp (người không liên quan luôn nhận FORBIDDEN).
+Viết thêm src/app/api/tasks/permissions.test.ts chạy bằng "npx tsx", thử 8 trường hợp, in PASS hoặc FAIL từng dòng.
 ```
 
-- **Kiểm tra:** `npx tsx src/app/api/tasks/permissions.test.ts`. Thấy 6 dòng `PASS`.
+- **Kiểm tra:** `npx tsx src/app/api/tasks/permissions.test.ts`. Thấy 8 dòng `PASS`.
 - **Sửa lỗi:** `Kết quả test: [dán]. Đối chiếu lại luật ở trên. Sửa code, không sửa test cho dễ qua.`
 
 ### Prompt 2: Xem và tạo task
@@ -278,7 +279,7 @@ Kiểm tra cùng Prompt 5.
 ```text
 Viết src/app/api/zalo/webhook/route.ts, chỉ có POST.
 1. Header "x-bot-api-secret-token" khác process.env.ZALO_WEBHOOK_SECRET, hoặc biến này rỗng: trả 403.
-2. Đọc JSON, update = body.result ?? body. Tạm console.log(update).
+2. Đọc JSON, update = body.result ?? body. Ghi log metadata (event_name, message_id, chat_id, độ dài text), không lưu nội dung tin nhắn.
 3. Chỉ xử lý event_name "message.text.received" có text, from.is_bot không phải true.
 4. msg = { senderZaloId: message.from.id, chatId: message.chat.id, messageId: message.message_id, text: message.text }
 5. reply = await handleChatMessage(msg, getStore()); await sendZaloMessage(message.chat.id, reply).
@@ -302,9 +303,9 @@ curl -i -X POST http://localhost:3000/api/zalo/webhook \
 Bước làm tay, chỉ cần khi code đã merge vào `main`:
 
 1. Chạy `npm run build` trên máy, phải không lỗi.
-2. Vào vercel.com, đăng nhập bằng GitHub, **Add New → Project**, chọn `crowflow`.
-3. Ở **Environment Variables**, nhập mọi biến trong `.env.example` với giá trị thật. Đặt `USE_MOCK=true` cho lần đầu.
-4. Bấm **Deploy**. Chép địa chỉ web, đặt vào `NEXT_PUBLIC_APP_URL`, rồi **Redeploy**.
+2. Vào vercel.com, đăng nhập bằng GitHub, **Add New → Project** chọn repo đội; hoặc trên máy chạy `npx --yes vercel login` rồi `npx --yes vercel link`.
+3. Ở **Project Settings → Environment Variables** (Production), nhập mọi biến trong `.env.example` với giá trị thật. Đặt `USE_MOCK=true` cho lần đầu.
+4. Bấm **Deploy** hoặc chạy `npx --yes vercel --prod`. Chép địa chỉ web chính thức, **đặt `NEXT_PUBLIC_APP_URL` trên Vercel (Production)** rồi **Redeploy**. File `.env.local` trên máy chỉ có tác dụng với `npm run dev`, không đổi được link bot trên mạng.
 5. Gắn webhook (thay 3 chỗ viết hoa):
 
 ```bash
@@ -343,7 +344,7 @@ Build trên Vercel lỗi. Log: [dán]. Lỗi này ở file của ai theo quy t�
 
 ### Huy review bạn
 - [ ] PR có `Closes #...`, chỉ chạm `api/tasks`, `api/zalo`, `lib/zalo` (và khung ngày 1 nếu có), CI xanh
-- [ ] 6 dòng `PASS` ở Prompt 1
+- [ ] 8 dòng `PASS` ở Prompt 1
 - [ ] Các lệnh `curl` cho kết quả đúng
 - [ ] PR không có `.env.local`, token, khóa
 

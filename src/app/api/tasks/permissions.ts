@@ -23,19 +23,25 @@ function isValidSubmissionUrl(value: string): boolean {
   return value.startsWith("http://") || value.startsWith("https://");
 }
 
-export function checkPatch(user: User, task: Task, patch: TaskPatch): CheckResult {
-  if (patch.submissionUrl !== undefined && patch.submissionUrl !== "") {
-    if (!isValidSubmissionUrl(patch.submissionUrl)) {
-      return {
-        ok: false,
-        code: "BAD_REQUEST",
-        message: "Link nộp phải bắt đầu bằng http:// hoặc https://.",
-      };
-    }
-  }
+function invalidSubmissionUrlError(): CheckResult {
+  return {
+    ok: false,
+    code: "BAD_REQUEST",
+    message: "Link nộp phải bắt đầu bằng http:// hoặc https://.",
+  };
+}
 
+function hasInvalidSubmissionUrl(patch: TaskPatch): boolean {
+  return (
+    patch.submissionUrl !== undefined &&
+    patch.submissionUrl !== "" &&
+    !isValidSubmissionUrl(patch.submissionUrl)
+  );
+}
+
+export function checkPatch(user: User, task: Task, patch: TaskPatch): CheckResult {
   if (user.role === "admin") {
-    return { ok: true };
+    return hasInvalidSubmissionUrl(patch) ? invalidSubmissionUrlError() : { ok: true };
   }
 
   if (task.assignee !== user.username) {
@@ -51,6 +57,9 @@ export function checkPatch(user: User, task: Task, patch: TaskPatch): CheckResul
       message: "Người nhận chỉ được sửa trạng thái, ghi chú tiến độ và link nộp.",
     };
   }
+
+  // Kiểm tra quyền xong mới báo lỗi link, để người không liên quan luôn nhận 403.
+  if (hasInvalidSubmissionUrl(patch)) return invalidSubmissionUrlError();
 
   if (patch.status !== undefined && patch.status !== task.status) {
     const allowedNext = ALLOWED_TRANSITIONS[task.status];
