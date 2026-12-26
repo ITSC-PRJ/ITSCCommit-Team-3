@@ -152,15 +152,8 @@ export function applyTaskEditWithHighlights(
     checklistChanged ||
     prevTask.hasUnreadChanges;
 
-  // Derive task status smoothly if checklist exists and status isn't manually overridden
-  const totalChecks = nextChecklist.length;
-  const doneChecks = nextChecklist.filter((c) => c.completed).length;
-  let nextStatus = prevTask.status;
-  if (totalChecks > 0 && doneChecks === totalChecks) {
-    nextStatus = 'Hoàn thành';
-  } else if (totalChecks > 0 && doneChecks < totalChecks && prevTask.status === 'Hoàn thành') {
-    nextStatus = 'Đang làm';
-  }
+  // Preserve workflow status so tasks are only completed via Admin approval
+  const nextStatus = prevTask.status;
 
   return {
     ...prevTask,

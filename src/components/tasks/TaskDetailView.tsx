@@ -3,7 +3,17 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Edit3, Eraser, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Edit3,
+  Eraser,
+  ExternalLink,
+  Play,
+  RotateCcw,
+  Send,
+  Trash2,
+} from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import { formatRelativeTimeVN } from '@/components/crowflow/utils';
 import { Avatar, ProjectCodeChip, TaskStatusBadge, UpdatedBadge } from '@/components/ui/Badge';
@@ -122,7 +132,57 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {canToggle && (
+            {canToggle && task.status === 'Đã giao' && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+              >
+                <Play className="h-4 w-4" strokeWidth={1.5} />
+                Bắt đầu làm
+              </Button>
+            )}
+            {canToggle && task.status === 'Đang làm' && (
+              task.submissionUrl?.trim() ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => updateTaskStatus(task.id, 'Chờ kiểm tra')}
+                >
+                  <Send className="h-4 w-4" strokeWidth={1.5} />
+                  Gửi kiểm tra
+                </Button>
+              ) : (
+                <a
+                  href="#report-section"
+                  className="btn-primary inline-flex min-h-10 sm:min-h-0 sm:h-8 items-center gap-1.5 rounded-lg px-3.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors"
+                >
+                  <Send className="h-4 w-4" strokeWidth={1.5} />
+                  Nộp link báo cáo
+                </a>
+              )
+            )}
+            {canManage && task.status === 'Chờ kiểm tra' && (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => updateTaskStatus(task.id, 'Hoàn thành')}
+                >
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                  Duyệt hoàn thành
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+                >
+                  <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                  Trả lại làm tiếp
+                </Button>
+              </>
+            )}
+            {canManage && (
               <select
                 aria-label="Cập nhật trạng thái task"
                 value={task.status}
@@ -146,8 +206,8 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
               </Button>
             )}
             {canManage && (
-              <Button variant="primary" size="sm" onClick={() => setEditOpen(true)}>
-                <Edit3 className="h-4 w-4" strokeWidth={1.5} />
+              <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+                <Edit3 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
                 Chỉnh sửa
               </Button>
             )}
@@ -184,6 +244,37 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
           canToggle={canToggle}
           onToggle={(itemId) => toggleChecklistItem(task.id, itemId)}
         />
+
+        {(task.progressNote || task.submissionUrl) && (
+          <div className="grid grid-cols-1 gap-3 border-t border-hairline pt-4 sm:grid-cols-2">
+            {task.progressNote && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-ink-muted">Ghi chú tiến độ gần nhất</p>
+                <p className="text-sm leading-relaxed text-ink-primary break-words">
+                  {task.progressNote}
+                </p>
+              </div>
+            )}
+            {task.submissionUrl && (
+              <div className="space-y-1 min-w-0">
+                <p className="text-xs font-medium text-ink-muted">Link báo cáo đã nộp</p>
+                {/^https?:\/\//i.test(task.submissionUrl.trim()) ? (
+                  <a
+                    href={task.submissionUrl.trim()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-9 max-w-full min-w-0 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-1.5 text-xs font-medium text-accent hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span className="min-w-0 truncate">{task.submissionUrl.trim()}</span>
+                  </a>
+                ) : (
+                  <p className="text-xs text-ink-secondary break-all">{task.submissionUrl}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="border-t border-hairline pt-4">
           <p className="mb-2 text-xs font-medium text-ink-muted">Thành viên tham gia</p>

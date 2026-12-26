@@ -69,7 +69,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
       setError('Vui lòng nhập ghi chú, link hoặc chọn tệp báo cáo');
       return;
     }
-    submitReport({
+    const res = submitReport({
       projectId: project.id,
       taskId: targetTask,
       link: link.trim() || undefined,
@@ -77,6 +77,10 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
       fileSize: fileMeta?.size,
       message: message.trim() || 'Đã đính kèm báo cáo công việc',
     });
+    if (!res.ok) {
+      setError(res.error ?? 'Không thể gửi báo cáo');
+      return;
+    }
     setLink('');
     setFileMeta(null);
     setMessage('');
@@ -90,7 +94,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
   ];
 
   return (
-    <section className="space-y-4">
+    <section id="report-section" className="scroll-mt-20 space-y-4">
       <div>
         <h2 className="text-lg font-medium text-ink-primary">
           Nộp báo cáo & trao đổi tiến độ
@@ -144,6 +148,9 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
                 className="input-field h-11 sm:h-10 w-full rounded-lg pl-9 pr-3 text-sm"
               />
             </div>
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Nộp link hợp lệ (http:// hoặc https://) sẽ tự chuyển task sang &ldquo;Chờ kiểm tra&rdquo;.
+            </p>
           </div>
         </div>
 

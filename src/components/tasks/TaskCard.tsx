@@ -2,7 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, Edit3, Eraser, ArrowUpRight, Trash2 } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
+  Edit3,
+  Eraser,
+  Play,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import type { Project, Task } from '@/components/crowflow/types';
 import { useAppStore } from '@/components/crowflow/store';
 import { cn, formatDateTimeVN, formatRelativeTimeVN } from '@/components/crowflow/utils';
@@ -26,6 +35,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
     canToggleChecklist,
     canClearHighlight,
     toggleChecklistItem,
+    updateTaskStatus,
     clearTaskHighlight,
     deleteTask,
   } = useAppStore();
@@ -78,6 +88,39 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canToggle && task.status === 'Đã giao' && (
+            <Button
+              variant="primary"
+              size="sm"
+              className="h-9 sm:h-8"
+              onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+            >
+              <Play className="h-4 w-4" strokeWidth={1.5} />
+              Bắt đầu làm
+            </Button>
+          )}
+          {canManage && task.status === 'Chờ kiểm tra' && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-9 sm:h-8"
+                onClick={() => updateTaskStatus(task.id, 'Hoàn thành')}
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                Duyệt hoàn thành
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-9 sm:h-8"
+                onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+              >
+                <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                Trả lại
+              </Button>
+            </>
+          )}
           {canClear && task.hasUnreadChanges && (
             <Button
               variant="secondary"
