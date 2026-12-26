@@ -47,7 +47,7 @@ export function ToastContainer() {
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Đóng thông báo"
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary hover:bg-raised transition-colors"
+              className="inline-flex h-8 w-8 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary hover:bg-raised transition-colors"
             >
               <X className="h-4 w-4" strokeWidth={1.5} />
             </button>

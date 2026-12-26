@@ -14,7 +14,7 @@ export function calculateProjectProgress(projectId: string, tasks: Task[]): Prog
   const projectTasks = tasks.filter((t) => t.projectId === projectId);
   const total = projectTasks.length;
   if (total === 0) return { completed: 0, total: 0, percent: 0 };
-  const completed = projectTasks.filter((t) => t.status === 'completed').length;
+  const completed = projectTasks.filter((t) => t.status === 'Hoàn thành').length;
   const percent = Math.round((completed / total) * 100);
   return { completed, total, percent };
 }
@@ -171,6 +171,11 @@ export function toLocalDateInput(iso: string): { date: string; time: string } {
     date: toDateKey(d),
     time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
   };
+}
+
+export function toVietnamDeadlineISO(date: string, time: string): string {
+  const hhmm = /^\d{2}:\d{2}$/.test(time) ? time : '23:59';
+  return `${date}T${hhmm}:00+07:00`;
 }
 
 export function uid(prefix: string): string {
