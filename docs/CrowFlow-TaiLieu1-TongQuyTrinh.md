@@ -101,6 +101,8 @@ crowflow/
 
 `[id]` nghĩa là "chỗ này thay bằng số", ví dụ `/tasks/15`. `(web)` chỉ để gom nhóm, không xuất hiện trong địa chỉ.
 
+> Cây trên là bản rút gọn ngày 1; để xem toàn bộ file hiện có, chạy `find src -type f | sort`.
+
 ### Quy tắc vàng
 
 1. **Chỉ sửa trong vùng của mình.**
@@ -235,7 +237,7 @@ Mọi câu trả lời có một trong hai dạng:
 |---|---|---|---|---|---|
 | POST `/api/auth/register` | Ai cũng được | username, email, password, displayName | `{user}` (201) | 400, 409 | Kiên |
 | POST `/api/auth/login` | Ai cũng được | login, password | `{user}` | 400, 401 | Kiên |
-| POST `/api/auth/logout` | Đã đăng nhập | không | `{}` | | Kiên |
+| POST `/api/auth/logout` | Ai cũng được | không | `{}` (xóa cookie) | — | Kiên |
 | GET `/api/auth/me` | Đã đăng nhập | không | `{user}` | 401 | Kiên |
 | GET `/api/auth/users` | Admin | không | `{users}` | 401, 403 | Kiên |
 | GET `/api/tasks` | Đã đăng nhập | không | `{tasks}` | 401 | Dũng |
@@ -527,7 +529,7 @@ Dữ liệu giả mất khi tắt máy chủ. Đó là bình thường.
 
 ### Các file tạm Dũng tạo ngày 1
 
-> **Cập nhật tiến độ:** `src/lib/ai/extractTask.ts` (PR #4), `src/lib/sheets/sheetStore.ts` (PR #9) và `src/lib/auth/session.ts` + `/api/auth/*` (PR #10) **đã thay bản thật**. Đoạn mã dưới đây là bản khởi đầu ngày 1 để đối chiếu; hiện chỉ `src/lib/chat/handleChatMessage.ts` còn là file tạm. `src/lib/store.ts` giữ nguyên.
+> **Cập nhật tiến độ 27/12/2026:** Cả 5 file tạm ngày 1 **đã thay bản thật**: `src/lib/ai/extractTask.ts` (PR #4), `src/lib/sheets/sheetStore.ts` (PR #9), `src/lib/auth/session.ts` + `/api/auth/*` (PR #10), `src/lib/chat/handleChatMessage.ts` (PR #16, luồng hỏi y/n kèm `chat.test.ts`). `src/lib/store.ts` giữ nguyên. Đoạn mã dưới đây chỉ để đối chiếu bản khởi đầu ngày 1.
 
 ```ts
 // src/lib/store.ts
@@ -567,14 +569,14 @@ export async function extractTask(text: string, nowIso: string): Promise<Extract
 ```
 
 ```ts
-// src/lib/chat/handleChatMessage.ts   (tạm, Duyên sẽ thay)
+// src/lib/chat/handleChatMessage.ts   (tạm ngày 1, đã thay bởi PR #16)
 import type { IncomingMessage, Store } from "@/contracts/types";
 export async function handleChatMessage(msg: IncomingMessage, store: Store): Promise<string> {
   return "Bot đã nhận: " + msg.text;
 }
 ```
 
-Huy không cần chờ API: khi `NEXT_PUBLIC_UI_MOCK=true`, giao diện lấy thẳng `mockTasks` và `mockUsers`.
+Khi `NEXT_PUBLIC_UI_MOCK=true`, giao diện lấy thẳng `mockTasks` và `mockUsers` (chưa cần API). PR #15 đã thêm `src/components/crowflow/api.ts` để gọi API thật, nhưng chưa được nối vào `store.tsx`; khi ghép M1/M3 cần chuyển `NEXT_PUBLIC_UI_MOCK=false`.
 
 ---
 
@@ -676,18 +678,18 @@ curl -X POST "https://bot-api.zaloplatforms.com/botTOKEN/setWebhook" \
 **Nhánh** là bản nháp riêng của bạn. **Commit** là một lần lưu. **Push** là gửi lên GitHub. **Pull request (PR)** là lời đề nghị gộp bản nháp vào bản chính `main`.
 **Luật cứng:** không push thẳng `main`; mọi thay đổi qua PR có **ít nhất một đồng đội khác review và approve**; mỗi người cần **≥ 2 PR hợp lệ** được merge vào `main`. Chi tiết: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-**Tạo Issue** có mục tiêu + tiêu chí nghiệm thu, một assignee chính, rồi tạo nhánh từ `main` mới nhất (thay `huy` bằng tên mình: `dung`, `huy`, `duyen`, `kien`; với PR tính năng/sửa lỗi dùng `feature/<ten>` hoặc `fix/<ten>`):
+**Tạo Issue** có mục tiêu + tiêu chí nghiệm thu, một assignee chính, rồi tạo nhánh từ `main` mới nhất (nhánh làm việc theo tên mình: `dung`, `huy`, `duyen`, `kien`; nhánh PR dùng `feature/<ten>` hoặc `fix/<ten>` — ví dụ dưới dùng `feature/ten-cong-viec`):
 
 ```bash
 git checkout main
 git pull origin main --no-rebase
-git checkout -b huy
+git checkout -b feature/ten-cong-viec
 ```
 
 **Đầu mỗi buổi** (lấy bản mới nhất):
 
 ```bash
-git checkout huy
+git checkout feature/ten-cong-viec
 git pull origin main --no-rebase
 npm install
 ```
@@ -700,7 +702,7 @@ Nếu hiện màn hình soạn lời nhắn: gõ `:wq` rồi Enter.
 git status
 git add .
 git commit -m "feat: them trang dang nhap"
-git push -u origin huy
+git push -u origin feature/ten-cong-viec
 ```
 
 Commit rõ nội dung, không dấu, có tiền tố: `feat:`, `fix:`, `docs:`, `test:`, `chore:`.
@@ -718,7 +720,7 @@ git restore duong/dan/file
 
 ```bash
 git fetch
-git checkout huy
+git checkout feature/ten-cong-viec
 git pull
 npm install
 npm run dev
