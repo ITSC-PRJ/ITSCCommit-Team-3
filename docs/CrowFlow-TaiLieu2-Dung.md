@@ -17,7 +17,7 @@ Bạn làm **đường ống ở giữa**:
 |---|---|---|
 | `getStore()` đọc, ghi Sheet | Kiên | `mockStore` |
 | `getCurrentUser()` | Kiên | Đã có bản thật (PR #10): đọc cookie phiên `crowflow_session`, trả `null` nếu chưa đăng nhập |
-| `handleChatMessage()` | Duyên | File tạm (nhắc lại tin) |
+| `handleChatMessage()` | Duyên | Đã có bản thật (PR #16): luồng hỏi y/n, kèm `chat.test.ts` |
 
 | Bạn giao | Cho ai |
 |---|---|
@@ -68,19 +68,24 @@ Bạn làm **đường ống ở giữa**:
 
 ---
 
-## 4. Contract liên quan (chép nguyên văn)
+## 4. Contract liên quan (chép nguyên văn từ `src/contracts/types.ts`)
 
 ```ts
 export type Role = "admin" | "member";
+
 export type TaskStatus = "Đã giao" | "Đang làm" | "Chờ kiểm tra" | "Hoàn thành";
 
 export interface User {
   id: number;
-  username: string;
-  email: string;
-  displayName: string;
+  username: string;      // duy nhất, chữ thường, không dấu
+  email: string;         // duy nhất
+  displayName: string;   // duy nhất, ví dụ "Minh"
   role: Role;
-  zaloId: string;
+  zaloId: string;        // rỗng nếu chưa khai
+}
+
+export interface UserWithSecret extends User {
+  passwordHash: string;  // KHÔNG BAO GIỜ trả về trình duyệt
 }
 
 export interface Task {
@@ -91,13 +96,44 @@ export interface Task {
   status: TaskStatus;
   progressNote: string;
   submissionUrl: string;
-  createdBy: string;
+  createdBy: string;     // username người giao
   createdAt: string;
+}
+
+export interface NewTask {
+  title: string;
+  assignee: string;
+  deadline: string;
+  createdBy: string;
 }
 
 export type TaskPatch = Partial<
   Pick<Task, "title" | "assignee" | "deadline" | "status" | "progressNote" | "submissionUrl">
 >;
+
+export interface Pending {
+  senderZaloId: string;
+  chatId: string;
+  messageId: string;
+  draft: NewTask;
+}
+
+/** Kiên viết bản thật. Dữ liệu giả cũng theo đúng mẫu này. */
+export interface Store {
+  listUsers(): Promise<User[]>;
+  findUserByLogin(login: string): Promise<UserWithSecret | null>; // username hoặc email
+  createUser(input: {
+    username: string; email: string; displayName: string; passwordHash: string;
+  }): Promise<User>;
+  listTasks(): Promise<Task[]>;                 // không gồm task đã xóa
+  getTask(id: number): Promise<Task | null>;
+  createTask(input: NewTask): Promise<Task>;    // status = "Đã giao"
+  updateTask(id: number, patch: TaskPatch): Promise<Task | null>;
+  deleteTask(id: number): Promise<boolean>;     // đánh dấu xóa, không xóa dòng
+  getPending(senderZaloId: string): Promise<Pending | null>;
+  setPending(p: Pending): Promise<void>;        // ghi đè bản cũ của người đó
+  clearPending(senderZaloId: string): Promise<void>;
+}
 
 export interface IncomingMessage {
   senderZaloId: string;
@@ -105,6 +141,11 @@ export interface IncomingMessage {
   messageId: string;
   text: string;
 }
+
+export type ExtractResult =
+  | { ok: true; draft: { title: string; assigneeName: string; deadline: string } }
+  | { ok: false; reason: "missing"; missing: ("title" | "assignee" | "deadline")[] }
+  | { ok: false; reason: "ai_error" };
 
 export type ApiResponse<T> =
   | { ok: true; data: T }
@@ -120,6 +161,11 @@ export async function sendZaloMessage(chatId: string, text: string): Promise<voi
 
 | API | Ai | Vào | Ra | Lỗi |
 |---|---|---|---|---|
+| POST `/api/auth/register` | Ai cũng được | username, email, password, displayName | `{user}` (201) | 400, 409 |
+| POST `/api/auth/login` | Ai cũng được | login, password | `{user}` | 400, 401 |
+| POST `/api/auth/logout` | Ai cũng được | không | `{}` (xóa cookie) | — |
+| GET `/api/auth/me` | Đã đăng nhập | không | `{user}` | 401 |
+| GET `/api/auth/users` | Admin | không | `{users}` | 401, 403 |
 | GET `/api/tasks` | Đã đăng nhập | không | `{tasks}` | 401 |
 | POST `/api/tasks` | Admin | title, assignee, deadline | `{task}` (201) | 400, 401, 403 |
 | GET `/api/tasks/[id]` | Đã đăng nhập | không | `{task}` | 401, 404 |
@@ -228,20 +274,22 @@ createdBy = username người đăng nhập. Trả 201 với { task }.
 Body không phải JSON thì 400.
 ```
 
-**Kiểm tra:**
+**Kiểm tra** (từ PR #10 phải có cookie phiên; đăng ký trước để lấy cookie):
 
 ```bash
-curl http://localhost:3000/api/tasks
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"testuser","email":"test@example.com","displayName":"Test","password":"password123"}'
 
-curl -i -X POST http://localhost:3000/api/tasks \
+curl -b cookies.txt http://localhost:3000/api/tasks
+
+curl -i -b cookies.txt -X POST http://localhost:3000/api/tasks \
   -H "Content-Type: application/json" \
   -d '{"title":"Test","assignee":"minh","deadline":"2027-01-20T20:00:00+07:00"}'
 ```
 
-- **Mong đợi:** lệnh đầu thấy 2 task giả. Lệnh sau thấy `201` và task có `id` là 3. Đổi `assignee` thành `abc` thấy `400`.
-- **Sau khi ghép auth (PR #10):** cần đính kèm cookie phiên, ví dụ đăng ký rồi dùng cookie:
-  `curl -c cookies.txt -X POST http://localhost:3000/api/auth/register -H "Content-Type: application/json" -d '{"username":"testuser","email":"test@example.com","displayName":"Test","password":"password123"}'`,
-  rồi `curl -b cookies.txt http://localhost:3000/api/tasks`. Tài khoản mới có quyền `member` (xem ghi chú trên nếu cần test quyền admin).
+- **Mong đợi:** lệnh đăng ký trả `201`; `GET /api/tasks` thấy 2 task giả; `POST` bằng cookie **admin** thấy `201` và task có `id` là 3. Đổi `assignee` thành `abc` thấy `400`. Bỏ `-b cookies.txt` thì các lệnh task trả `401`.
+- **Lưu ý quyền:** tài khoản đăng ký mới có quyền `member` nên `POST /api/tasks` trả `403`; muốn test quyền admin xem ghi chú ở đầu mục 6 (về `passwordHash` mẫu rỗng hoặc dùng `USE_MOCK=false` với Sheet thật).
 - **Lỗi thường gặp:** `Connection refused` là Terminal 1 chưa chạy.
 - **Sửa lỗi:** `Lệnh [dán] trả về [dán]. Terminal chạy web báo [dán]. Sửa route.ts.`
 
@@ -258,13 +306,13 @@ DELETE: chỉ admin.
 **Kiểm tra:**
 
 ```bash
-curl -X PATCH http://localhost:3000/api/tasks/1 \
+curl -b cookies.txt -X PATCH http://localhost:3000/api/tasks/1 \
   -H "Content-Type: application/json" -d '{"status":"Đang làm"}'
-curl -i http://localhost:3000/api/tasks/999
-curl -X DELETE http://localhost:3000/api/tasks/2
+curl -i -b cookies.txt http://localhost:3000/api/tasks/999
+curl -b cookies.txt -X DELETE http://localhost:3000/api/tasks/2
 ```
 
-- **Mong đợi:** task 1 đổi trạng thái, task 999 trả `404`, xóa trả `"ok":true`.
+- **Mong đợi:** dùng cookie **admin** thì task 1 đổi trạng thái, task 999 trả `404`, xóa trả `"ok":true`. Dùng cookie `member` thì PATCH/DELETE trả `403`; bỏ cookie trả `401`.
 - **Lỗi thường gặp:** lỗi nhắc tới `params` là do AI quên `await params`.
 
 ### Prompt 4: Gửi tin Zalo
@@ -274,7 +322,7 @@ Viết src/lib/zalo/sendMessage.ts:
 export async function sendZaloMessage(chatId: string, text: string): Promise<void>
 Nếu process.env.ZALO_BOT_TOKEN rỗng: chỉ console.log("[ZALO giả]", chatId, text).
 Ngược lại: POST https://bot-api.zaloplatforms.com/bot<TOKEN>/sendMessage, JSON { chat_id, text }, cắt text tối đa 2000 ký tự.
-Nếu phản hồi có ok=false hoặc lỗi mạng: ghi log, không làm sập chương trình. Không in token ra log.
+Dùng AbortSignal.timeout(10_000). Nếu phản hồi có ok=false hoặc lỗi mạng: ghi log (kèm chatId, status), không làm sập chương trình. Không in token ra log.
 ```
 
 Kiểm tra cùng Prompt 5.
@@ -284,7 +332,7 @@ Kiểm tra cùng Prompt 5.
 ```text
 Viết src/app/api/zalo/webhook/route.ts, chỉ có POST.
 1. Header "x-bot-api-secret-token" khác process.env.ZALO_WEBHOOK_SECRET, hoặc biến này rỗng: trả 403.
-2. Đọc JSON, update = body.result ?? body. Ghi log metadata (event_name, message_id, chat_id, độ dài text), không lưu nội dung tin nhắn.
+2. Đặt export const runtime = "nodejs" và so sánh secret bằng timingSafeEqual. Đọc JSON, update = body.result ?? body. Ghi log metadata (event_name, message_id, chat_id, độ dài text), không lưu nội dung tin nhắn.
 3. Chỉ xử lý event_name "message.text.received" có text, from.is_bot không phải true.
 4. msg = { senderZaloId: message.from.id, chatId: message.chat.id, messageId: message.message_id, text: message.text }
 5. reply = await handleChatMessage(msg, getStore()); await sendZaloMessage(message.chat.id, reply).
@@ -310,13 +358,13 @@ Bước làm tay, chỉ cần khi code đã merge vào `main`:
 1. Chạy `npm run build` trên máy, phải không lỗi.
 2. Vào vercel.com, đăng nhập bằng GitHub, **Add New → Project** chọn repo đội; hoặc trên máy chạy `npx --yes vercel login` rồi `npx --yes vercel link`.
 3. Ở **Project Settings → Environment Variables** (Production), nhập mọi biến trong `.env.example` với giá trị thật. Đặt `USE_MOCK=true` cho lần đầu.
-4. Bấm **Deploy** hoặc chạy `npx --yes vercel --prod`. Chép địa chỉ web chính thức, **đặt `NEXT_PUBLIC_APP_URL` trên Vercel (Production)** rồi **Redeploy**. File `.env.local` trên máy chỉ có tác dụng với `npm run dev`, không đổi được link bot trên mạng.
-5. Gắn webhook (thay 3 chỗ viết hoa):
+4. Bấm **Deploy** hoặc chạy `npx --yes vercel --prod`. Chép địa chỉ web chính thức (hiện là `https://crowflow.vercel.app`), **đặt `NEXT_PUBLIC_APP_URL` trên Vercel (Production)** cho khớp địa chỉ này rồi **Redeploy**. File `.env.local` trên máy chỉ có tác dụng với `npm run dev`, không đổi được link bot trên mạng.
+5. Gắn webhook (thay `TOKEN` và `MA_BI_MAT`; `MA_BI_MAT` phải trùng `ZALO_WEBHOOK_SECRET` trên Vercel, trước khi dùng chính thức thì đổi mã demo):
 
 ```bash
 curl -X POST "https://bot-api.zaloplatforms.com/botTOKEN/setWebhook" \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://TEN-WEB.vercel.app/api/zalo/webhook","secret_token":"MA_BI_MAT"}'
+  -d '{"url":"https://crowflow.vercel.app/api/zalo/webhook","secret_token":"MA_BI_MAT"}'
 ```
 
 - **Mong đợi:** phản hồi có `"ok":true`. Nhắn bot trong nhóm thì có trả lời.
