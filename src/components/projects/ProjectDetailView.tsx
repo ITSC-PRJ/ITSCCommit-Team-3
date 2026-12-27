@@ -120,14 +120,14 @@ export function ProjectDetailView({
       </Link>
 
       {/* Project Header & Real-time Countdown */}
-      <section className="soft-card rounded-2xl p-6 space-y-5">
+      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <ProjectCodeChip code={project.code} showHint />
               <ProjectStatusBadge status={project.status} overdue={isOverdue} />
             </div>
-            <h1 className="text-2xl font-medium text-ink-primary">
+            <h1 className="text-xl sm:text-2xl font-medium text-ink-primary break-words">
               {project.name}
             </h1>
             <p className="max-w-3xl text-sm leading-relaxed text-ink-secondary">
@@ -244,9 +244,10 @@ export function ProjectDetailView({
             {(
               [
                 { id: 'all', label: 'Tất cả' },
-                { id: 'todo', label: 'Chưa làm' },
-                { id: 'in_progress', label: 'Đang làm' },
-                { id: 'completed', label: 'Hoàn thành' },
+                { id: 'Đã giao', label: 'Đã giao' },
+                { id: 'Đang làm', label: 'Đang làm' },
+                { id: 'Chờ kiểm tra', label: 'Chờ kiểm tra' },
+                { id: 'Hoàn thành', label: 'Hoàn thành' },
               ] as const
             ).map((opt) => (
               <button
@@ -254,7 +255,7 @@ export function ProjectDetailView({
                 type="button"
                 onClick={() => setStatusFilter(opt.id)}
                 className={cn(
-                  'h-9 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
+                  'h-10 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
                   statusFilter === opt.id
                     ? 'active-step'
                     : 'border-hairline bg-card text-ink-secondary hover:text-ink-primary'

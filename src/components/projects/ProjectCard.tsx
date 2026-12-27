@@ -48,7 +48,7 @@ export function ProjectCard({ project, tasks, href }: ProjectCardProps) {
       <Link
         href={href ?? `/projects/${project.id}`}
         className={cn(
-          'relative z-10 soft-card rounded-2xl p-5 flex flex-col h-full',
+          'relative z-10 soft-card rounded-2xl p-4 sm:p-5 flex flex-col h-full',
           'transition-[border-color,background-color,transform] duration-150 ease-calm',
           'hover:border-[var(--border-strong)] hover:bg-raised/40 hover:-translate-y-0.5 active:scale-[0.98]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
@@ -63,7 +63,7 @@ export function ProjectCard({ project, tasks, href }: ProjectCardProps) {
       {/* Title only (description appears inside the project detail page) */}
       <div className="mt-4 flex-1">
         <h2 className="text-base font-medium leading-snug text-ink-primary flex items-start justify-between gap-2">
-          <span>{project.name}</span>
+          <span className="min-w-0 break-words">{project.name}</span>
           <ArrowUpRight
             className="h-4 w-4 shrink-0 mt-1 text-ink-muted group-hover:text-ink-primary transition-colors duration-150"
             strokeWidth={1.5}

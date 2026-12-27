@@ -11,6 +11,8 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
   const users = [
     {
       id: 'u-admin-1',
+      username: 'dung',
+      displayName: 'Dũng',
       name: 'Dũng',
       email: 'dung@itsc.edu.vn',
       password: 'itsc2026',
@@ -23,6 +25,8 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
     },
     {
       id: 'u-admin-2',
+      username: 'huy',
+      displayName: 'Huy',
       name: 'Huy',
       email: 'huy@itsc.edu.vn',
       password: 'itsc2026',
@@ -35,6 +39,8 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
     },
     {
       id: 'u-mem-1',
+      username: 'kien',
+      displayName: 'Kiên',
       name: 'Kiên',
       email: 'kien@itsc.edu.vn',
       password: 'itsc2026',
@@ -47,6 +53,8 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
     },
     {
       id: 'u-mem-2',
+      username: 'dung.tv',
+      displayName: 'Dung',
       name: 'Dung',
       email: 'dung.tv@itsc.edu.vn',
       password: 'itsc2026',
@@ -59,6 +67,8 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
     },
     {
       id: 'u-mem-3',
+      username: 'hoang',
+      displayName: 'Hoàng',
       name: 'Hoàng',
       email: 'hoang@itsc.edu.vn',
       password: 'itsc2026',

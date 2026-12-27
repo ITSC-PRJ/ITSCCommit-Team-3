@@ -96,7 +96,7 @@ function DockBar({
           const commonClass = cn(
             'relative z-10 inline-flex shrink-0 items-center justify-center rounded-full whitespace-nowrap transition-colors duration-150 ease-calm',
             isBottom
-              ? 'flex-col gap-1 min-h-12 min-w-11 px-2 sm:px-3 py-1.5 text-[11px] font-medium leading-none'
+              ? 'flex-col gap-1 min-h-12 min-w-11 px-2 sm:px-3 py-1.5 text-xs font-medium leading-none'
               : 'flex-row gap-1 xl:gap-1.5 h-9 px-2 xl:px-2.5 text-xs font-medium',
             item.active
               ? 'text-accent'
@@ -242,15 +242,15 @@ export function Navbar() {
     <>
       {/* Top Sticky Header: Brand | Desktop Centered Pill Dock | Right Utilities */}
       <header className="sticky top-0 z-40 bg-canvas border-b border-hairline">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-5 xl:px-8">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-5 xl:px-8">
           <div className="flex h-14 md:h-16 items-center justify-between gap-2 xl:gap-3">
             {/* Left: Brand */}
             <Link
               href="/"
-              className="inline-flex items-center gap-2 shrink-0 focus-visible:rounded-lg"
+              className="inline-flex items-center gap-1.5 sm:gap-2 shrink-0 focus-visible:rounded-lg"
             >
-              <CrowMascot size={36} className="h-9 w-9" />
-              <CrowFlowWordmark className="text-xl md:text-2xl leading-none" />
+              <CrowMascot size={36} className="h-8 w-8 sm:h-9 sm:w-9" />
+              <CrowFlowWordmark className="text-lg sm:text-xl md:text-2xl leading-none" />
             </Link>
 
             {/* Center: Desktop Labeled Pill Dock (moves to bottom on < lg) */}
@@ -259,13 +259,13 @@ export function Navbar() {
             </div>
 
             {/* Right: Theme Toggle & Account / Sign in - Sign up / Two-step Logout */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
                 title={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors duration-150"
+                className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors duration-150"
               >
                 {theme === 'dark' ? (
                   <Sun className="h-4 w-4" strokeWidth={1.5} />
@@ -279,7 +279,7 @@ export function Navbar() {
                   <Link
                     href="/settings"
                     title="Cài đặt tài khoản"
-                    className="inline-flex h-9 items-center gap-2 rounded-full border border-hairline bg-card pl-1.5 pr-2.5 sm:pr-3 text-sm text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+                    className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-full border border-hairline bg-card pl-1.5 pr-2 sm:pr-3 text-sm text-ink-primary hover:border-[var(--border-strong)] transition-colors"
                   >
                     <Avatar
                       name={currentUser.name}
@@ -303,7 +303,7 @@ export function Navbar() {
                       aria-label="Mở tùy chọn đăng xuất"
                       title="Đăng xuất"
                       className={cn(
-                        'inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150',
+                        'inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border transition-colors duration-150',
                         logoutOpen
                           ? 'border-[#dc2626]/40 dark:border-[#e5484d]/45 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-[#dc2626] dark:text-[#f29598]'
                           : 'border-hairline bg-card text-ink-secondary hover:border-[#dc2626]/35 dark:hover:border-[#e5484d]/40 hover:bg-[#dc2626]/10 dark:hover:bg-[#e5484d]/15 hover:text-[#dc2626] dark:hover:text-[#f29598]'
@@ -321,7 +321,7 @@ export function Navbar() {
                           type="button"
                           role="menuitem"
                           onClick={handleConfirmLogout}
-                          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-xs font-medium text-[#dc2626] dark:text-[#f29598] hover:bg-[#dc2626]/18 dark:hover:bg-[#e5484d]/25 transition-colors"
+                          className="flex h-10 sm:h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#dc2626]/10 dark:bg-[#e5484d]/15 text-xs font-medium text-[#dc2626] dark:text-[#f29598] hover:bg-[#dc2626]/18 dark:hover:bg-[#e5484d]/25 transition-colors"
                         >
                           <LogOut className="h-4 w-4" strokeWidth={1.5} />
                           Đăng xuất
@@ -331,10 +331,10 @@ export function Navbar() {
                   </div>
                 </>
               ) : (
-                <div className="inline-flex h-9 items-center rounded-full border border-hairline bg-card px-1 text-xs font-medium">
+                <div className="inline-flex h-10 sm:h-9 items-center rounded-full border border-hairline bg-card px-1 text-xs font-medium">
                   <Link
                     href="/login"
-                    className="inline-flex h-7 items-center rounded-full px-2.5 text-ink-secondary hover:text-ink-primary transition-colors whitespace-nowrap"
+                    className="inline-flex h-8 sm:h-7 items-center rounded-full px-2.5 text-ink-secondary hover:text-ink-primary transition-colors whitespace-nowrap"
                   >
                     Sign in
                   </Link>
@@ -343,7 +343,7 @@ export function Navbar() {
                   </span>
                   <Link
                     href="/register"
-                    className="inline-flex h-7 items-center rounded-full px-2.5 text-ink-primary hover:bg-raised transition-colors whitespace-nowrap"
+                    className="inline-flex h-8 sm:h-7 items-center rounded-full px-2.5 text-ink-primary hover:bg-raised transition-colors whitespace-nowrap"
                   >
                     Sign up
                   </Link>

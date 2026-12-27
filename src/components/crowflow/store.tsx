@@ -62,9 +62,10 @@ interface AppContextValue {
   setTheme: (theme: ThemeMode) => void;
   addToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
+  login: (identifier: string, password: string) => { ok: boolean; error?: string };
   loginDemo: (preset?: DemoRolePreset) => void;
   register: (payload: {
+    username: string;
     name: string;
     email: string;
     password: string;
@@ -87,6 +88,7 @@ interface AppContextValue {
     title: string;
     description: string;
     deadline: string;
+    assignee?: string;
     assigneeIds: string[];
     checklistMarkdown: string;
   }) => { ok: boolean; task?: Task };
@@ -94,7 +96,7 @@ interface AppContextValue {
   deleteTask: (taskId: string) => void;
   clearTaskHighlight: (taskId: string) => void;
   toggleChecklistItem: (taskId: string, itemId: string) => void;
-  updateTaskStatus: (taskId: string, status: TaskStatus) => void;
+  updateTaskStatus: (taskId: string, status: TaskStatus) => { ok: boolean; error?: string };
   submitReport: (payload: {
     projectId: string;
     taskId: string;
@@ -102,7 +104,7 @@ interface AppContextValue {
     fileName?: string;
     fileSize?: number;
     message: string;
-  }) => { ok: boolean };
+  }) => { ok: boolean; error?: string };
   updateReportStatus: (reportId: string, status: ReportStatus) => void;
   addMemberByEmail: (email: string) => { ok: boolean; error?: string; user?: User };
   removeMember: (userId: string) => { ok: boolean; error?: string };
@@ -149,7 +151,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as PersistedState;
         if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.projects)) {
-          setState(parsed);
+          const legacyStatusMap: Record<string, TaskStatus> = {
+            todo: 'Đã giao',
+            in_progress: 'Đang làm',
+            completed: 'Hoàn thành',
+          };
+          const normalizedUsers = parsed.users.map((u) => ({
+            ...u,
+            username:
+              u.username?.trim().toLowerCase() ||
+              u.email.split('@')[0]?.replace(/[^a-z0-9._-]/gi, '').toLowerCase() ||
+              u.id,
+            displayName: u.displayName?.trim() || u.name,
+          }));
+          const normalizedTasks = Array.isArray(parsed.tasks)
+            ? parsed.tasks.map((t) => ({
+                ...t,
+                status: legacyStatusMap[t.status as string] ?? t.status,
+              }))
+            : [];
+          setState({
+            ...parsed,
+            users: normalizedUsers,
+            tasks: normalizedTasks,
+          });
           setHydrated(true);
           return;
         }
@@ -310,19 +335,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    (email: string, password: string) => {
-      const normalized = email.trim().toLowerCase();
-      const found = state.users.find((u) => u.email.toLowerCase() === normalized);
+    (identifier: string, password: string) => {
+      const normalized = identifier.trim().toLowerCase();
+      const found = state.users.find(
+        (u) =>
+          u.username.toLowerCase() === normalized || u.email.toLowerCase() === normalized
+      );
       if (!found) {
-        return { ok: false, error: 'Không tìm thấy tài khoản với email này.' };
+        return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
       }
       if (found.password !== password) {
-        return { ok: false, error: 'Mật khẩu chưa chính xác. Mật khẩu mẫu là itsc2026.' };
+        return { ok: false, error: 'Sai tên đăng nhập hoặc mật khẩu.' };
       }
       setState((prev) => ({ ...prev, currentUserId: found.id }));
       addToast({
         title: 'Đăng nhập thành công',
-        description: `Đang làm việc dưới tài khoản ${found.name}.`,
+        description: `Đang làm việc dưới tài khoản ${found.displayName || found.name}.`,
         variant: 'success',
       });
       return { ok: true };
@@ -346,20 +374,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    (payload: { name: string; email: string; password: string; position: ClubPosition }) => {
+    (payload: {
+      username: string;
+      name: string;
+      email: string;
+      password: string;
+      position: ClubPosition;
+    }) => {
+      const username = payload.username.trim().toLowerCase();
       const email = payload.email.trim().toLowerCase();
+      const cleanName = payload.name.normalize('NFC').trim();
+      if (!username || !email || !payload.password || !cleanName) {
+        return {
+          ok: false,
+          error: 'Vui lòng nhập đầy đủ tên đăng nhập, email, mật khẩu và tên hiển thị.',
+        };
+      }
+      if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+        return {
+          ok: false,
+          error:
+            'Tên đăng nhập gồm 3–32 ký tự chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.',
+        };
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return { ok: false, error: 'Email không đúng định dạng.' };
+      }
+      if (cleanName.length > 50) {
+        return { ok: false, error: 'Tên hiển thị tối đa 50 ký tự.' };
+      }
+      if (payload.password.length < 8) {
+        return { ok: false, error: 'Mật khẩu phải có từ 8 ký tự trở lên.' };
+      }
+      if (payload.password.length > 128) {
+        return { ok: false, error: 'Mật khẩu tối đa 128 ký tự.' };
+      }
+      if (state.users.some((u) => u.username.toLowerCase() === username)) {
+        return { ok: false, error: 'Tên đăng nhập đã tồn tại.' };
+      }
       if (state.users.some((u) => u.email.toLowerCase() === email)) {
-        return { ok: false, error: 'Email này đã được đăng ký trước đó.' };
+        return { ok: false, error: 'Email đã được đăng ký.' };
+      }
+      if (
+        state.users.some(
+          (u) =>
+            (u.displayName || u.name).normalize('NFC').trim().toLowerCase() ===
+            cleanName.toLowerCase()
+        )
+      ) {
+        return { ok: false, error: 'Tên hiển thị đã tồn tại.' };
       }
       const newUser: User = {
         id: uid('u'),
-        name: payload.name.trim(),
+        username,
+        displayName: cleanName,
+        name: cleanName,
         email,
         password: payload.password,
         position: payload.position,
         role: 'member',
         avatarColor: AVATAR_COLORS[state.users.length % AVATAR_COLORS.length],
-        zaloCode: generateZaloCode(payload.name),
+        zaloCode: generateZaloCode(cleanName),
         zaloLinked: false,
         joinedAt: new Date().toISOString(),
         inClub: false,
@@ -367,11 +442,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         users: [...prev.users, newUser],
-        currentUserId: newUser.id,
       }));
       addToast({
-        title: 'Đăng ký hoàn tất',
-        description: `Chào mừng ${newUser.name} gia nhập CrowFlow ITSC.`,
+        title: 'Đăng ký thành công',
+        description: 'Bạn có thể đăng nhập bằng tài khoản vừa tạo.',
         variant: 'success',
       });
       return { ok: true };
@@ -503,18 +577,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       title: string;
       description: string;
       deadline: string;
+      assignee?: string;
       assigneeIds: string[];
       checklistMarkdown: string;
     }) => {
       const checklist = parseChecklistMarkdown(payload.checklistMarkdown, [], false);
+      const firstAssigneeUser = state.users.find((u) => u.id === payload.assigneeIds[0]);
       const task: Task = {
         id: uid('task'),
         projectId: payload.projectId,
         title: payload.title.trim(),
         description: payload.description.trim(),
         deadline: payload.deadline,
-        status: 'todo',
+        status: 'Đã giao',
+        assignee: payload.assignee ?? firstAssigneeUser?.username ?? '',
         assigneeIds: payload.assigneeIds,
+        progressNote: '',
+        submissionUrl: '',
+        createdBy: currentUser?.username ?? '',
         checklist,
         hasUnreadChanges: false,
         createdAt: new Date().toISOString(),
@@ -542,7 +622,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true, task };
     },
-    [state.projects, currentUser, addToast]
+    [state.projects, state.users, currentUser, addToast]
   );
 
   const updateTaskWithDiff = useCallback(
@@ -640,14 +720,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const nextChecklist = t.checklist.map((item) =>
           item.id === itemId ? { ...item, completed: !item.completed } : item
         );
-        const total = nextChecklist.length;
         const done = nextChecklist.filter((c) => c.completed).length;
-        let status: TaskStatus = t.status;
-        if (total > 0) {
-          if (done === total) status = 'completed';
-          else if (done > 0) status = 'in_progress';
-          else status = 'todo';
-        }
+        // Checklist progress moves "Đã giao" -> "Đang làm", never auto-approves "Hoàn thành"
+        const status: TaskStatus =
+          t.status === 'Đã giao' && done > 0 ? 'Đang làm' : t.status;
         return { ...t, checklist: nextChecklist, status };
       }),
     }));
@@ -655,16 +731,86 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateTaskStatus = useCallback(
     (taskId: string, status: TaskStatus) => {
+      if (!currentUser) {
+        return { ok: false, error: 'Bạn chưa đăng nhập.' };
+      }
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) {
+        return { ok: false, error: 'Không tìm thấy task.' };
+      }
+      const isTaskAdmin = currentUser.role === 'admin';
+      const isAssignee = task.assigneeIds.includes(currentUser.id);
+      if (!isTaskAdmin && !isAssignee) {
+        const error = 'Bạn không có quyền cập nhật trạng thái task này.';
+        addToast({ title: 'Không có quyền', description: error, variant: 'error' });
+        return { ok: false, error };
+      }
+      if (!isTaskAdmin && status !== task.status) {
+        const allowedNext: Partial<Record<TaskStatus, TaskStatus>> = {
+          'Đã giao': 'Đang làm',
+          'Đang làm': 'Chờ kiểm tra',
+        };
+        if (allowedNext[task.status] !== status) {
+          const error = 'Người nhận chỉ được chuyển Đã giao → Đang làm → Chờ kiểm tra.';
+          addToast({ title: 'Không thể đổi trạng thái', description: error, variant: 'error' });
+          return { ok: false, error };
+        }
+        if (status === 'Chờ kiểm tra') {
+          const url = task.submissionUrl?.trim() ?? '';
+          if (!/^https?:\/\//i.test(url)) {
+            const error = 'Cần nộp link báo cáo (http:// hoặc https://) trước khi gửi kiểm tra.';
+            addToast({ title: 'Thiếu link báo cáo', description: error, variant: 'error' });
+            return { ok: false, error };
+          }
+        }
+      }
+      const proj = state.projects.find((p) => p.id === task.projectId);
+      const actionLabel =
+        task.status === 'Chờ kiểm tra' && status === 'Hoàn thành'
+          ? `đã duyệt hoàn thành task "${task.title}"`
+          : task.status === 'Chờ kiểm tra' && status === 'Đang làm'
+          ? `đã trả lại task "${task.title}" để làm tiếp`
+          : `đã chuyển task "${task.title}" sang "${status}"`;
+      const logMsg: BotMessage = {
+        id: uid('msg'),
+        projectCode: proj?.code,
+        senderName: currentUser.name,
+        senderRoleLabel: isTaskAdmin ? 'Admin' : 'Cập nhật',
+        content: `${currentUser.name} ${actionLabel}.`,
+        type: 'update',
+        createdAt: new Date().toISOString(),
+        unread: true,
+      };
       setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)),
+        reports:
+          isTaskAdmin && task.status === 'Chờ kiểm tra' && status === 'Hoàn thành'
+            ? prev.reports.map((r) =>
+                r.taskId === taskId && r.status === 'pending' ? { ...r, status: 'approved' } : r
+              )
+            : isTaskAdmin && task.status === 'Chờ kiểm tra' && status === 'Đang làm'
+            ? prev.reports.map((r) =>
+                r.taskId === taskId && r.status === 'pending'
+                  ? { ...r, status: 'needs_revision' }
+                  : r
+              )
+            : prev.reports,
+        messages: status !== task.status ? [logMsg, ...prev.messages] : prev.messages,
       }));
       addToast({
-        title: 'Đã cập nhật trạng thái task',
+        title:
+          task.status === 'Chờ kiểm tra' && status === 'Hoàn thành'
+            ? 'Đã duyệt hoàn thành task'
+            : task.status === 'Chờ kiểm tra' && status === 'Đang làm'
+            ? 'Đã trả lại task để làm tiếp'
+            : `Đã chuyển sang "${status}"`,
+        description: task.title,
         variant: 'success',
       });
+      return { ok: true };
     },
-    [addToast]
+    [currentUser, state.tasks, state.projects, addToast]
   );
 
   const submitReport = useCallback(
@@ -676,37 +822,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       fileSize?: number;
       message: string;
     }) => {
+      const cleanLink = payload.link?.trim() ?? '';
+      if (cleanLink && !/^https?:\/\//i.test(cleanLink)) {
+        return { ok: false, error: 'Link báo cáo phải bắt đầu bằng http:// hoặc https://.' };
+      }
+      const cleanMessage = payload.message.trim();
       const report: TaskReport = {
         id: uid('rep'),
         projectId: payload.projectId,
         taskId: payload.taskId,
         authorId: currentUser?.id ?? 'u-mem-1',
-        link: payload.link?.trim() || undefined,
+        link: cleanLink || undefined,
         fileName: payload.fileName,
         fileSize: payload.fileSize,
-        message: payload.message.trim(),
+        message: cleanMessage,
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
       const proj = state.projects.find((p) => p.id === payload.projectId);
       const task = state.tasks.find((t) => t.id === payload.taskId);
+      const shouldMoveToReview =
+        Boolean(cleanLink) &&
+        Boolean(task && (task.status === 'Đã giao' || task.status === 'Đang làm'));
+      const shouldMoveToInProgress =
+        !cleanLink && Boolean(task && task.status === 'Đã giao');
+      const nextStatusLabel = shouldMoveToReview
+        ? ' → Chờ kiểm tra'
+        : shouldMoveToInProgress
+        ? ' → Đang làm'
+        : '';
       const logMsg: BotMessage = {
         id: uid('msg'),
         projectCode: proj?.code,
         senderName: currentUser?.name ?? 'Thành viên',
         senderRoleLabel: 'Báo cáo',
-        content: `Đã nộp báo cáo cho task "${task?.title ?? ''}": ${report.message}`,
+        content: `Đã nộp báo cáo cho task "${task?.title ?? ''}"${nextStatusLabel}: ${report.message}`,
         type: 'report',
         createdAt: new Date().toISOString(),
         unread: true,
       };
       setState((prev) => ({
         ...prev,
+        tasks: prev.tasks.map((t) => {
+          if (t.id !== payload.taskId) return t;
+          const nextStatus: TaskStatus = shouldMoveToReview
+            ? 'Chờ kiểm tra'
+            : shouldMoveToInProgress
+            ? 'Đang làm'
+            : t.status;
+          return {
+            ...t,
+            status: nextStatus,
+            progressNote: cleanMessage || t.progressNote,
+            submissionUrl: cleanLink || t.submissionUrl,
+          };
+        }),
         reports: [report, ...prev.reports],
         messages: [logMsg, ...prev.messages],
       }));
       addToast({
-        title: 'Đã gửi báo cáo',
+        title: shouldMoveToReview
+          ? 'Đã nộp link & chuyển sang Chờ kiểm tra'
+          : 'Đã gửi báo cáo',
         description: task?.title,
         variant: 'success',
       });
@@ -717,9 +894,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateReportStatus = useCallback(
     (reportId: string, status: ReportStatus) => {
+      if (!currentUser || currentUser.role !== 'admin') {
+        addToast({
+          title: 'Không có quyền',
+          description: 'Chỉ Admin mới được duyệt báo cáo.',
+          variant: 'error',
+        });
+        return;
+      }
+      const targetReport = state.reports.find((r) => r.id === reportId);
+      const targetTask = targetReport
+        ? state.tasks.find((t) => t.id === targetReport.taskId)
+        : undefined;
       setState((prev) => ({
         ...prev,
         reports: prev.reports.map((r) => (r.id === reportId ? { ...r, status } : r)),
+        tasks:
+          targetReport && (status === 'approved' || status === 'needs_revision')
+            ? prev.tasks.map((t) => {
+                if (t.id !== targetReport.taskId) return t;
+                if (status === 'approved') return { ...t, status: 'Hoàn thành' };
+                if (t.status === 'Chờ kiểm tra' || t.status === 'Hoàn thành') {
+                  return { ...t, status: 'Đang làm' };
+                }
+                return t;
+              })
+            : prev.tasks,
       }));
       const labels: Record<ReportStatus, string> = {
         pending: 'Chờ duyệt',
@@ -727,11 +927,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         needs_revision: 'Cần bổ sung',
       };
       addToast({
-        title: `Đã đổi trạng thái báo cáo: ${labels[status]}`,
+        title:
+          status === 'approved' && targetTask
+            ? `Đã duyệt báo cáo — "${targetTask.title}" Hoàn thành`
+            : status === 'needs_revision' && targetTask
+            ? `Yêu cầu bổ sung — "${targetTask.title}" về Đang làm`
+            : `Đã đổi trạng thái báo cáo: ${labels[status]}`,
         variant: 'success',
       });
     },
-    [addToast]
+    [currentUser, state.reports, state.tasks, addToast]
   );
 
   const addMemberByEmail = useCallback(
@@ -893,8 +1098,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (currentUser.password !== currentPassword) {
         return { ok: false, error: 'Mật khẩu hiện tại không đúng.' };
       }
-      if (newPassword.length < 6) {
-        return { ok: false, error: 'Mật khẩu mới cần tối thiểu 6 ký tự.' };
+      if (newPassword.length < 8) {
+        return { ok: false, error: 'Mật khẩu mới phải có từ 8 ký tự trở lên.' };
+      }
+      if (newPassword.length > 128) {
+        return { ok: false, error: 'Mật khẩu mới tối đa 128 ký tự.' };
       }
       setState((prev) => ({
         ...prev,

@@ -51,7 +51,7 @@ export function MessagesCenter() {
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Zalo Bot Command Simulator Bar */}
-      <div className="soft-card rounded-2xl p-5">
+      <div className="soft-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
@@ -80,10 +80,10 @@ export function MessagesCenter() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Nhập mã dự án, VD: #ITSC-HACK26"
-            className="input-field h-10 flex-1 rounded-lg px-3 text-sm"
+            className="input-field h-11 sm:h-10 flex-1 min-w-0 rounded-lg px-3 text-sm"
             aria-label="Gửi lệnh giả lập tới Zalo Bot"
           />
-          <Button type="submit" variant="primary" size="md" className="h-10 shrink-0">
+          <Button type="submit" variant="primary" size="md" className="h-11 sm:h-10 shrink-0">
             <Send className="h-4 w-4" strokeWidth={1.5} />
             <span className="hidden sm:inline">Gửi lệnh</span>
           </Button>
@@ -98,7 +98,7 @@ export function MessagesCenter() {
             type="button"
             onClick={() => setFilter(opt.id)}
             className={cn(
-              'h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
+              'h-10 sm:h-8 rounded-lg border px-3 text-xs font-medium transition-colors',
               filter === opt.id
                 ? 'active-step'
                 : 'border-hairline bg-card text-ink-secondary hover:text-ink-primary'

@@ -159,7 +159,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
           aria-expanded={open}
           aria-haspopup="dialog"
           className={cn(
-            'inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap',
+            'inline-flex h-11 sm:h-10 flex-1 sm:flex-initial items-center justify-start gap-2 rounded-lg border px-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap',
             hasFilter
               ? 'active-step'
               : 'bg-card border-hairline text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)]'
@@ -173,7 +173,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
             type="button"
             onClick={clearFilter}
             aria-label="Xóa bộ lọc lịch"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
@@ -184,7 +184,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
         <div
           role="dialog"
           aria-label="Lọc dự án theo lịch deadline"
-          className="absolute right-0 mt-2 z-50 w-[320px] max-w-[calc(100vw-2rem)] floating-panel rounded-2xl p-4"
+          className="absolute left-0 right-0 mt-2 z-50 w-full sm:left-auto sm:right-0 sm:w-[320px] sm:max-w-[calc(100vw-2rem)] floating-panel rounded-2xl p-4"
           style={{ backgroundColor: 'var(--bg-card)' }}
         >
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-raised border border-hairline p-1">
@@ -194,7 +194,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                 onChange({ mode: 'single', start: null, end: null, preset: null })
               }
               className={cn(
-                'h-8 rounded-lg text-xs font-medium transition-colors',
+                'h-10 sm:h-8 rounded-lg text-xs font-medium transition-colors',
                 value.mode === 'single'
                   ? 'bg-card text-ink-primary border border-[var(--border-strong)]'
                   : 'text-ink-secondary hover:text-ink-primary'
@@ -208,7 +208,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                 onChange({ mode: 'range', start: null, end: null, preset: null })
               }
               className={cn(
-                'h-8 rounded-lg text-xs font-medium transition-colors',
+                'h-10 sm:h-8 rounded-lg text-xs font-medium transition-colors',
                 value.mode === 'range'
                   ? 'bg-card text-ink-primary border border-[var(--border-strong)]'
                   : 'text-ink-secondary hover:text-ink-primary'
@@ -231,7 +231,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                 type="button"
                 onClick={() => applyPreset(preset.id)}
                 className={cn(
-                  'h-7 rounded-md border px-2 text-xs font-medium transition-colors',
+                  'h-9 sm:h-7 rounded-md border px-3 sm:px-2 text-xs font-medium transition-colors',
                   value.preset === preset.id
                     ? 'active-step'
                     : 'border-hairline bg-raised/60 text-ink-secondary hover:text-ink-primary'
@@ -249,7 +249,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                 setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))
               }
               aria-label="Tháng trước"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
+              className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -262,7 +262,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                 setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))
               }
               aria-label="Tháng sau"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
+              className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink-primary"
             >
               <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -295,7 +295,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
                   type="button"
                   onClick={() => handleDayClick(cell.key)}
                   className={cn(
-                    'relative flex h-9 flex-col items-center justify-center rounded-lg text-xs tabular-nums transition-colors',
+                    'relative flex h-10 sm:h-9 flex-col items-center justify-center rounded-lg text-xs tabular-nums transition-colors',
                     !cell.currentMonth && 'opacity-35',
                     isStart || isEnd
                       ? 'btn-primary font-medium'
@@ -325,7 +325,7 @@ export function CalendarFilter({ projects, value, onChange }: CalendarFilterProp
             })}
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-hairline pt-3 text-xs text-ink-muted">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3 text-xs text-ink-muted">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Copy, AlertTriangle, CheckCircle2, Clock, CircleDashed } from 'lucide-react';
+import { Check, Copy, AlertTriangle, CheckCircle2, Clock, CircleDashed, Eye } from 'lucide-react';
 import { cn } from '@/components/crowflow/utils';
 import { useAppStore } from '@/components/crowflow/store';
 import type { ProjectStatus, ReportStatus, SystemRole, TaskStatus } from '@/components/crowflow/types';
@@ -32,7 +32,7 @@ export function ProjectStatusBadge({ status, overdue }: { status: ProjectStatus;
 }
 
 export function TaskStatusBadge({ status }: { status: TaskStatus }) {
-  if (status === 'completed') {
+  if (status === 'Hoàn thành') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md bg-raised border border-[var(--border-strong)] px-2 py-1 text-xs font-medium text-ink-primary">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.5} />
@@ -40,7 +40,15 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
       </span>
     );
   }
-  if (status === 'in_progress') {
+  if (status === 'Chờ kiểm tra') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
+        <Eye className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+        Chờ kiểm tra
+      </span>
+    );
+  }
+  if (status === 'Đang làm') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-soft border border-[var(--accent-border)] px-2 py-1 text-xs font-medium text-accent">
         <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
@@ -51,7 +59,7 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md bg-raised border border-hairline px-2 py-1 text-xs font-medium text-ink-secondary">
       <CircleDashed className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-      Chưa làm
+      Đã giao
     </span>
   );
 }

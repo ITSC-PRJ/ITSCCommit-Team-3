@@ -167,7 +167,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
         </div>
 
         {isAdmin && activeTab !== 'messages' && (
-          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" strokeWidth={1.5} />
             Tạo dự án
           </Button>
@@ -176,7 +176,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
 
       {/* Clickable Filter Stat Buttons */}
       {activeTab !== 'messages' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {(
             [
               { id: 'all', label: 'Tất cả', count: counts.allCount, href: '/', Icon: LayoutGrid },
@@ -198,7 +198,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   router.push(targetHref);
                 }}
                 className={cn(
-                  'soft-card group flex items-center justify-between gap-1.5 sm:gap-3 rounded-xl px-2.5 py-2.5 sm:px-4 sm:py-3 text-left select-none',
+                  'soft-card group flex min-h-[52px] items-center justify-between gap-1.5 sm:gap-3 rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 text-left select-none',
                   'transition-[transform,border-color,background-color,box-shadow] duration-150 ease-calm',
                   mode === 'dashboard' &&
                     'cursor-pointer hover:-translate-y-0.5 hover:border-[var(--border-strong)] active:translate-y-0 active:scale-[0.98] active:shadow-none',
@@ -262,14 +262,17 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm tên dự án hoặc mã dự án"
                 aria-label="Tìm kiếm dự án"
-                className="input-field h-10 w-full rounded-lg pl-9 pr-9 text-sm"
+                className={cn(
+                  'input-field h-11 sm:h-10 w-full rounded-lg pl-9 text-sm',
+                  query ? 'pr-11 sm:pr-9' : 'pr-3'
+                )}
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
+                  className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                 >
                   <X className="h-4 w-4" strokeWidth={1.5} />
                 </button>

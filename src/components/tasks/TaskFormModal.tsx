@@ -7,7 +7,13 @@ import { Button } from '@/components/ui/CrowButton';
 import { Avatar } from '@/components/ui/Badge';
 import { useAppStore } from '@/components/crowflow/store';
 import { serializeChecklistMarkdown } from '@/components/crowflow/diff';
-import { cn, toDateKey, toLocalDateInput } from '@/components/crowflow/utils';
+import { DeadlinePicker } from '@/components/projects/DeadlinePicker';
+import {
+  cn,
+  toDateKey,
+  toLocalDateInput,
+  toVietnamDeadlineISO,
+} from '@/components/crowflow/utils';
 import type { Task } from '@/components/crowflow/types';
 
 interface TaskFormFieldsProps {
@@ -75,6 +81,7 @@ export function TaskFormFields({
     return users.filter(
       (u) =>
         u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
         u.position.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q)
     );
@@ -112,13 +119,24 @@ export function TaskFormFields({
       setError('Vui lòng chọn ngày deadline cho task');
       return;
     }
-    const deadlineISO = new Date(`${date}T${time || '20:00'}:00`).toISOString();
+    const deadlineISO = toVietnamDeadlineISO(date, time || '20:00');
+    const deadlineMs = new Date(deadlineISO).getTime();
+    if (Number.isNaN(deadlineMs)) {
+      setError('Deadline không hợp lệ');
+      return;
+    }
+    if (mode === 'create' && deadlineMs <= Date.now()) {
+      setError('Deadline phải nằm trong tương lai (giờ Việt Nam GMT+7)');
+      return;
+    }
+    const primaryAssignee = users.find((u) => u.id === assigneeIds[0])?.username ?? '';
 
     if (mode === 'edit' && initialTask) {
       updateTaskWithDiff(initialTask.id, {
         title,
         description,
         deadline: deadlineISO,
+        assignee: primaryAssignee,
         assigneeIds,
         checklistMarkdown: checklistMd,
       });
@@ -131,6 +149,7 @@ export function TaskFormFields({
       title,
       description,
       deadline: deadlineISO,
+      assignee: primaryAssignee,
       assigneeIds,
       checklistMarkdown: checklistMd,
     });
@@ -148,7 +167,7 @@ export function TaskFormFields({
             id="task-project"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
-            className="input-field h-10 w-full rounded-lg px-3 text-sm"
+            className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
           >
             {manageableProjects.map((p) => (
               <option key={p.id} value={p.id} className="bg-card text-ink-primary">
@@ -169,36 +188,17 @@ export function TaskFormFields({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Thiết kế poster đếm ngược 3 ngày"
-          className="input-field h-10 w-full rounded-lg px-3 text-sm"
+          className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="task-date" className="mb-2 block text-xs font-medium text-ink-secondary">
-            Ngày deadline <span className="text-[#e5484d]">*</span>
-          </label>
-          <input
-            id="task-date"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="input-field h-10 w-full rounded-lg px-3 text-sm tabular-nums"
-          />
-        </div>
-        <div>
-          <label htmlFor="task-time" className="mb-2 block text-xs font-medium text-ink-secondary">
-            Giờ deadline
-          </label>
-          <input
-            id="task-time"
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className="input-field h-10 w-full rounded-lg px-3 text-sm tabular-nums"
-          />
-        </div>
-      </div>
+      <DeadlinePicker
+        date={date}
+        time={time}
+        onDateChange={setDate}
+        onTimeChange={setTime}
+        disallowPast={mode === 'create'}
+      />
 
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -270,11 +270,11 @@ export function TaskFormFields({
             type="text"
             value={memberQuery}
             onChange={(e) => setMemberQuery(e.target.value)}
-            placeholder="Tìm thành viên theo tên hoặc ban"
-            className="input-field h-9 w-full rounded-lg pl-9 pr-3 text-sm"
+            placeholder="Tìm thành viên theo tên, username hoặc ban"
+            className="input-field h-10 sm:h-9 w-full rounded-lg pl-9 pr-3 text-sm"
           />
         </div>
-        <div className="max-h-40 overflow-y-auto rounded-xl border border-hairline bg-raised/50 p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
+        <div className="max-h-44 overflow-y-auto rounded-xl border border-hairline bg-raised/50 p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
           {filteredUsers.map((user) => {
             const selected = assigneeIds.includes(user.id);
             return (
@@ -283,7 +283,7 @@ export function TaskFormFields({
                 type="button"
                 onClick={() => toggleAssignee(user.id)}
                 className={cn(
-                  'flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors border',
+                  'flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors border',
                   selected
                     ? 'active-step'
                     : 'border-transparent hover:bg-card text-ink-secondary'
@@ -293,12 +293,14 @@ export function TaskFormFields({
                   <Avatar name={user.name} color={user.avatarColor} avatarUrl={user.avatarUrl} size="xs" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium text-ink-primary">{user.name}</p>
-                    <p className="truncate text-xs text-ink-muted">{user.position}</p>
+                    <p className="truncate text-xs text-ink-muted">
+                      @{user.username} · {user.position}
+                    </p>
                   </div>
                 </div>
                 <span
                   className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                    'flex h-5 w-5 sm:h-4 sm:w-4 shrink-0 items-center justify-center rounded border',
                     selected
                       ? 'bg-accent border-accent text-white'
                       : 'border-[var(--border-strong)]'
@@ -320,11 +322,11 @@ export function TaskFormFields({
 
       <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
+          <Button type="button" variant="ghost" onClick={onCancel} className="flex-1 sm:flex-initial">
             Hủy
           </Button>
         )}
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" className="flex-1 sm:flex-initial">
           {mode === 'edit' ? 'Lưu' : 'Tạo task'}
         </Button>
       </div>

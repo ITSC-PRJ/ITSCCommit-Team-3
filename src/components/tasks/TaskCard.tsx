@@ -2,7 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, Edit3, Eraser, ArrowUpRight, Trash2 } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
+  Edit3,
+  Eraser,
+  Play,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import type { Project, Task } from '@/components/crowflow/types';
 import { useAppStore } from '@/components/crowflow/store';
 import { cn, formatDateTimeVN, formatRelativeTimeVN } from '@/components/crowflow/utils';
@@ -26,6 +35,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
     canToggleChecklist,
     canClearHighlight,
     toggleChecklistItem,
+    updateTaskStatus,
     clearTaskHighlight,
     deleteTask,
   } = useAppStore();
@@ -48,7 +58,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
   return (
     <article
       className={cn(
-        'soft-card rounded-2xl p-5 space-y-4 transition-colors duration-200',
+        'soft-card rounded-2xl p-4 sm:p-5 space-y-4 transition-colors duration-200',
         task.hasUnreadChanges && 'border-[#16a34a]/40 dark:border-[#4cc38a]/40'
       )}
     >
@@ -62,7 +72,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
               {formatDateTimeVN(task.deadline)}
             </span>
           </div>
-          <h3 className="text-base font-medium leading-snug text-ink-primary">
+          <h3 className="text-base font-medium leading-snug text-ink-primary break-words">
             {task.titleHighlighted ? (
               <mark className="diff-highlight">{task.title}</mark>
             ) : (
@@ -78,6 +88,39 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canToggle && task.status === 'Đã giao' && (
+            <Button
+              variant="primary"
+              size="sm"
+              className="h-9 sm:h-8"
+              onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+            >
+              <Play className="h-4 w-4" strokeWidth={1.5} />
+              Bắt đầu làm
+            </Button>
+          )}
+          {canManage && task.status === 'Chờ kiểm tra' && (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-9 sm:h-8"
+                onClick={() => updateTaskStatus(task.id, 'Hoàn thành')}
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                Duyệt hoàn thành
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-9 sm:h-8"
+                onClick={() => updateTaskStatus(task.id, 'Đang làm')}
+              >
+                <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                Trả lại
+              </Button>
+            </>
+          )}
           {canClear && task.hasUnreadChanges && (
             <Button
               variant="secondary"
@@ -109,7 +152,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
           )}
           <Link
             href={`/tasks/${task.id}`}
-            className="inline-flex h-9 sm:h-8 items-center gap-1 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+            className="inline-flex h-10 sm:h-8 items-center gap-1 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             Chi tiết
             <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />

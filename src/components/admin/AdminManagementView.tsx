@@ -141,7 +141,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
             Thêm thành viên bằng email đã đăng ký, gán chức vụ, phân quyền và xem thống kê Google Sheets
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-ink-secondary">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
           <span className="rounded-lg border border-hairline bg-card px-3 py-2 font-mono tabular-nums">
             {clubMembers.length} thành viên
           </span>
@@ -152,9 +152,9 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
       </div>
 
       {/* Add Member Form (Email only — auto-fills profile from registered account) */}
-      <section className="soft-card rounded-2xl p-5 space-y-4">
+      <section className="soft-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised border border-hairline">
             <UserPlus className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
           </span>
           <div>
@@ -176,10 +176,10 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="minh.tran@gmail.com"
-              className="input-field h-10 w-full rounded-lg px-3 text-sm"
+              className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
             />
           </div>
-          <Button type="submit" variant="primary" size="md" className="h-10 sm:px-6 shrink-0">
+          <Button type="submit" variant="primary" size="md" className="h-11 w-full sm:h-10 sm:w-auto sm:px-6 shrink-0">
             <UserPlus className="h-4 w-4" strokeWidth={1.5} />
             Thêm thành viên
           </Button>
@@ -213,7 +213,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
 
       {/* Member Directory Table */}
       <section className="soft-card rounded-2xl overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-hairline p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-hairline p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-medium text-ink-primary">
               Danh sách thành viên ({filteredUsers.length})
@@ -236,12 +236,91 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên, email hoặc chức vụ"
               aria-label="Tìm kiếm thành viên"
-              className="input-field h-9 w-full rounded-lg pl-9 pr-3 text-sm"
+              className="input-field h-11 sm:h-9 w-full rounded-lg pl-9 pr-3 text-sm"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile stacked card list */}
+        <div className="divide-y divide-hairline md:hidden">
+          {filteredUsers.map((user) => {
+            const nextRole: SystemRole = user.role === 'admin' ? 'member' : 'admin';
+            const isSelf = currentUser?.id === user.id;
+            const isLastAdmin = user.role === 'admin' && adminCount <= 1;
+            return (
+              <div key={user.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar
+                      name={user.name}
+                      color={user.avatarColor}
+                      avatarUrl={user.avatarUrl}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink-primary">{user.name}</p>
+                      <p className="break-all text-xs text-ink-secondary">{user.email}</p>
+                    </div>
+                  </div>
+                  <RoleBadge role={user.role} />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`mobile-position-${user.id}`}
+                    className="mb-1.5 block text-xs font-medium text-ink-muted"
+                  >
+                    Chức vụ CLB
+                  </label>
+                  <select
+                    id={`mobile-position-${user.id}`}
+                    name={`mobile-position-${user.id}`}
+                    aria-label={`Đổi chức vụ cho ${user.name}`}
+                    value={user.position}
+                    onChange={(e) => updateUserPosition(user.id, e.target.value)}
+                    className="input-field h-10 w-full rounded-lg px-3 text-sm"
+                  >
+                    {CLUB_POSITIONS.map((pos) => (
+                      <option key={pos} value={pos} className="bg-card text-ink-primary">
+                        {pos}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setPendingRoleChange({ user, nextRole })}
+                  >
+                    <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                    {user.role === 'admin' ? 'Thu hồi Admin' : 'Cấp quyền Admin'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    disabled={isSelf || isLastAdmin}
+                    onClick={() => setPendingDelete(user)}
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                    Xóa
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+          {filteredUsers.length === 0 && (
+            <p className="px-4 py-8 text-center text-sm text-ink-muted">
+              Không tìm thấy thành viên khớp với từ khóa
+            </p>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
               <tr className="bg-raised border-b border-hairline text-xs font-medium text-ink-muted">

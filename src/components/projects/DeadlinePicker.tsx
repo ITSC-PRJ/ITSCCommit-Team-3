@@ -9,6 +9,7 @@ interface DeadlinePickerProps {
   time: string; // HH:mm
   onDateChange: (date: string) => void;
   onTimeChange: (time: string) => void;
+  disallowPast?: boolean;
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -35,6 +36,7 @@ export function DeadlinePicker({
   time,
   onDateChange,
   onTimeChange,
+  disallowPast = false,
 }: DeadlinePickerProps) {
   const [openPanel, setOpenPanel] = useState<'date' | 'time' | null>(null);
   const [viewMonth, setViewMonth] = useState(() => {
@@ -124,7 +126,7 @@ export function DeadlinePicker({
               setOpenPanel((p) => (p === 'date' ? null : 'date'));
             }}
             className={cn(
-              'input-field flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm tabular-nums',
+              'input-field flex h-11 sm:h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm tabular-nums',
               openPanel === 'date' && 'border-[var(--accent-border)] bg-accent-soft'
             )}
           >
@@ -156,7 +158,7 @@ export function DeadlinePicker({
             aria-expanded={openPanel === 'time'}
             onClick={() => setOpenPanel((p) => (p === 'time' ? null : 'time'))}
             className={cn(
-              'input-field flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm',
+              'input-field flex h-11 sm:h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm',
               openPanel === 'time' && 'border-[var(--accent-border)] bg-accent-soft'
             )}
           >
@@ -195,7 +197,7 @@ export function DeadlinePicker({
                 key={preset.label}
                 type="button"
                 onClick={() => applyPresetDays(preset.days)}
-                className="h-7 rounded-md border border-hairline bg-raised px-2.5 text-xs font-medium text-ink-secondary hover:border-[var(--accent-border)] hover:bg-accent-soft hover:text-accent transition-colors"
+                className="h-9 sm:h-7 rounded-md border border-hairline bg-raised px-3 sm:px-2.5 text-xs font-medium text-ink-secondary hover:border-[var(--accent-border)] hover:bg-accent-soft hover:text-accent transition-colors"
               >
                 {preset.label}
               </button>
@@ -208,7 +210,7 @@ export function DeadlinePicker({
               type="button"
               onClick={() => shiftMonth(-1)}
               aria-label="Tháng trước"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+              className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
             </button>
@@ -219,14 +221,14 @@ export function DeadlinePicker({
               type="button"
               onClick={() => shiftMonth(1)}
               aria-label="Tháng sau"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+              className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
             >
               <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
 
           {/* Weekday row */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-ink-muted">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-ink-muted">
             {WEEKDAYS.map((wd) => (
               <span key={wd} className="py-1">
                 {wd}
@@ -239,17 +241,20 @@ export function DeadlinePicker({
             {calendarCells.map((cell) => {
               const isSelected = cell.key === date;
               const isToday = cell.key === todayKey;
+              const isPast = disallowPast && cell.key < todayKey;
               return (
                 <button
                   key={cell.key}
                   type="button"
+                  disabled={isPast}
                   onClick={() => {
                     onDateChange(cell.key);
                     setOpenPanel(null);
                   }}
                   className={cn(
-                    'flex h-9 items-center justify-center rounded-lg text-xs font-medium tabular-nums transition-colors',
+                    'flex h-10 sm:h-9 items-center justify-center rounded-lg text-xs font-medium tabular-nums transition-colors',
                     !cell.currentMonth && 'opacity-35',
+                    isPast && 'cursor-not-allowed opacity-25',
                     isSelected
                       ? 'bg-accent text-white dark:text-[#0c0816] border border-accent'
                       : isToday
@@ -281,7 +286,7 @@ export function DeadlinePicker({
                     setOpenPanel(null);
                   }}
                   className={cn(
-                    'h-7 rounded-md border px-2.5 font-mono text-xs font-medium tabular-nums transition-colors',
+                    'h-9 sm:h-7 rounded-md border px-3 sm:px-2.5 font-mono text-xs font-medium tabular-nums transition-colors',
                     active
                       ? 'bg-accent border-accent text-white dark:text-[#0c0816]'
                       : 'border-hairline bg-raised text-ink-secondary hover:border-[var(--accent-border)] hover:bg-accent-soft hover:text-accent'
@@ -293,10 +298,10 @@ export function DeadlinePicker({
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 border-t border-hairline pt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-hairline pt-3">
             <div>
               <p className="mb-2 text-xs font-medium text-ink-muted">Giờ</p>
-              <div className="grid max-h-40 grid-cols-4 gap-1 overflow-y-auto pr-1">
+              <div className="grid max-h-48 sm:max-h-40 grid-cols-6 sm:grid-cols-4 gap-1 overflow-y-auto pr-1">
                 {hours.map((h) => {
                   const active = selectedHour === h;
                   return (
@@ -305,7 +310,7 @@ export function DeadlinePicker({
                       type="button"
                       onClick={() => onTimeChange(`${h}:${selectedMinute}`)}
                       className={cn(
-                        'h-8 rounded-md font-mono text-xs font-medium tabular-nums transition-colors',
+                        'h-10 sm:h-8 rounded-md font-mono text-xs font-medium tabular-nums transition-colors',
                         active
                           ? 'bg-accent text-white dark:text-[#0c0816]'
                           : 'bg-raised text-ink-secondary hover:text-ink-primary hover:bg-accent-soft'
@@ -320,7 +325,7 @@ export function DeadlinePicker({
 
             <div>
               <p className="mb-2 text-xs font-medium text-ink-muted">Phút</p>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-5 sm:grid-cols-2 gap-1.5">
                 {MINUTE_OPTIONS.map((m) => {
                   const active = selectedMinute === m;
                   return (
@@ -332,7 +337,7 @@ export function DeadlinePicker({
                         setOpenPanel(null);
                       }}
                       className={cn(
-                        'h-9 rounded-md font-mono text-xs font-medium tabular-nums transition-colors',
+                        'h-10 sm:h-9 rounded-md font-mono text-xs font-medium tabular-nums transition-colors',
                         active
                           ? 'bg-accent text-white dark:text-[#0c0816]'
                           : 'bg-raised text-ink-secondary hover:text-ink-primary hover:bg-accent-soft'

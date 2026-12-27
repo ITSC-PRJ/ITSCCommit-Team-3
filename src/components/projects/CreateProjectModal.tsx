@@ -111,7 +111,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Thiết kế Landing Page ITSC Summit 2026"
-            className="input-field h-10 w-full rounded-lg px-3 text-sm"
+            className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
           />
         </div>
 
@@ -126,14 +126,14 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="ITSC-WEB02"
-              className="input-field h-10 flex-1 rounded-lg px-3 font-mono text-sm uppercase"
+              className="input-field h-11 sm:h-10 flex-1 min-w-0 rounded-lg px-3 font-mono text-sm uppercase"
             />
             <Button
               type="button"
               variant="secondary"
               size="md"
               onClick={handleAutoGenerate}
-              className="h-10 shrink-0"
+              className="h-11 sm:h-10 shrink-0"
               title="Gợi ý tự sinh mã"
             >
               <RefreshCw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
@@ -185,7 +185,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
               placeholder="Tìm thành viên tham gia theo tên hoặc ban"
-              className="input-field h-9 w-full rounded-lg pl-9 pr-3 text-sm"
+              className="input-field h-10 sm:h-9 w-full rounded-lg pl-9 pr-3 text-sm"
             />
           </div>
           <div className="max-h-44 overflow-y-auto rounded-xl border border-hairline bg-raised/50 p-1 space-y-1">
@@ -198,7 +198,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                   onClick={() => toggleMember(user.id)}
                   aria-pressed={checked}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors',
+                    'flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors',
                     checked
                       ? 'active-step'
                       : 'border border-transparent hover:bg-card text-ink-secondary'
@@ -213,7 +213,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                   </div>
                   <span
                     className={cn(
-                      'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+                      'flex h-5 w-5 sm:h-4 sm:w-4 shrink-0 items-center justify-center rounded border transition-colors',
                       checked
                         ? 'bg-accent border-accent text-white dark:text-[#0c0816]'
                         : 'border-[var(--border-strong)] bg-card'
@@ -239,10 +239,10 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
         )}
 
         <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose} className="flex-1 sm:flex-initial">
             Hủy
           </Button>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" className="flex-1 sm:flex-initial">
             Tạo dự án
           </Button>
         </div>
