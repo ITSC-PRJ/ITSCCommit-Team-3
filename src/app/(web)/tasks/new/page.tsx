@@ -20,7 +20,7 @@ export default function NewTaskPage() {
   if (!hydrated) {
     return (
       <div className="mx-auto my-12 max-w-md soft-card rounded-2xl px-6 py-4 text-center text-sm text-ink-secondary">
-        Đang tải...
+        Đang tải…
       </div>
     );
   }
@@ -35,7 +35,7 @@ export default function NewTaskPage() {
         href="/"
         className="inline-flex min-h-10 sm:min-h-0 items-center gap-2 text-sm text-ink-secondary hover:text-ink-primary transition-colors"
       >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         Quay lại trang chủ
       </Link>
 

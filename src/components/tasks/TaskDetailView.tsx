@@ -65,7 +65,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             href="/"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             Về trang chủ
           </Link>
         }
@@ -88,7 +88,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             href="/"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary"
           >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             Về trang chủ
           </Link>
         }
@@ -103,13 +103,13 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
           href={`/projects/${project.id}`}
           className="inline-flex items-center gap-2 text-sm text-ink-secondary hover:text-ink-primary transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           Quay lại dự án {project.name}
         </Link>
         <ProjectCodeChip code={project.code} />
       </div>
 
-      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <section className="soft-card rounded-3xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -138,7 +138,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                 size="sm"
                 onClick={() => updateTaskStatus(task.id, 'Đang làm')}
               >
-                <Play className="h-4 w-4" strokeWidth={1.5} />
+                <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 Bắt đầu làm
               </Button>
             )}
@@ -149,15 +149,15 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                   size="sm"
                   onClick={() => updateTaskStatus(task.id, 'Chờ kiểm tra')}
                 >
-                  <Send className="h-4 w-4" strokeWidth={1.5} />
+                  <Send className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   Gửi kiểm tra
                 </Button>
               ) : (
                 <a
                   href="#report-section"
-                  className="btn-primary inline-flex min-h-10 sm:min-h-0 sm:h-8 items-center gap-1.5 rounded-lg px-3.5 sm:px-3 text-xs font-medium whitespace-nowrap transition-colors"
+                  className="btn-primary inline-flex min-h-10 sm:min-h-0 sm:h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors"
                 >
-                  <Send className="h-4 w-4" strokeWidth={1.5} />
+                  <Send className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   Nộp link báo cáo
                 </a>
               )
@@ -169,7 +169,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                   size="sm"
                   onClick={() => updateTaskStatus(task.id, 'Hoàn thành')}
                 >
-                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   Duyệt hoàn thành
                 </Button>
                 <Button
@@ -177,17 +177,18 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                   size="sm"
                   onClick={() => updateTaskStatus(task.id, 'Đang làm')}
                 >
-                  <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                  <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                   Trả lại làm tiếp
                 </Button>
               </>
             )}
             {canManage && (
               <select
+                name="taskStatus"
                 aria-label="Cập nhật trạng thái task"
                 value={task.status}
                 onChange={(e) => updateTaskStatus(task.id, e.target.value as TaskStatus)}
-                className="input-field h-10 sm:h-8 rounded-lg px-3 text-xs font-medium"
+                className="input-field h-10 sm:h-8 rounded-full px-3.5 text-xs font-medium"
               >
                 <option value="Đã giao" className="bg-card text-ink-primary">Đã giao</option>
                 <option value="Đang làm" className="bg-card text-ink-primary">Đang làm</option>
@@ -201,19 +202,19 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                 size="sm"
                 onClick={() => clearTaskHighlight(task.id)}
               >
-                <Eraser className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                <Eraser className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                 Xóa highlight
               </Button>
             )}
             {canManage && (
               <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
-                <Edit3 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                <Edit3 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                 Chỉnh sửa
               </Button>
             )}
             {canManage && (
               <Button variant="danger" size="sm" onClick={() => setDeleteOpen(true)}>
-                <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 Xóa task
               </Button>
             )}
@@ -231,11 +232,13 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         {task.description && (
           <div className="space-y-2">
             <h2 className="text-xs font-medium text-ink-muted">Mô tả yêu cầu</h2>
-            <DiffHighlightedText
-              text={task.description}
-              segments={task.highlightedDescriptionSegments}
-              hasUnreadChanges={task.hasUnreadChanges}
-            />
+            <div className="planner-dot-grid rounded-2xl border border-hairline bg-raised/40 px-4 py-3">
+              <DiffHighlightedText
+                text={task.description}
+                segments={task.highlightedDescriptionSegments}
+                hasUnreadChanges={task.hasUnreadChanges}
+              />
+            </div>
           </div>
         )}
 
@@ -265,7 +268,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                     rel="noreferrer"
                     className="inline-flex min-h-9 max-w-full min-w-0 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-1.5 text-xs font-medium text-accent hover:border-[var(--border-strong)] transition-colors"
                   >
-                    <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     <span className="min-w-0 truncate">{task.submissionUrl.trim()}</span>
                   </a>
                 ) : (

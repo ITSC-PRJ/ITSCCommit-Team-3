@@ -36,7 +36,7 @@ export function ToastContainer() {
               'pointer-events-auto floating-panel rounded-xl px-4 py-3 flex items-start gap-3 animate-fade-up'
             )}
           >
-            <Icon className={cn('h-4 w-4 mt-0.5 shrink-0', iconColor)} strokeWidth={1.5} />
+            <Icon className={cn('h-4 w-4 mt-0.5 shrink-0', iconColor)} strokeWidth={1.5} aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink-primary">{toast.title}</p>
               {toast.description && (
@@ -49,7 +49,7 @@ export function ToastContainer() {
               aria-label="Đóng thông báo"
               className="inline-flex h-8 w-8 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary hover:bg-raised transition-colors"
             >
-              <X className="h-4 w-4" strokeWidth={1.5} />
+              <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         );

@@ -1,15 +1,179 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, ArrowRight, Sun, Moon } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import { CLUB_POSITIONS } from '@/components/crowflow/types';
-import { AuthOwlPeekHands, AuthOwlPeekHead } from '@/components/auth/AuthOwlPeek';
+import { AuthOwlPeekHands, AuthOwlPeekHead, type OwlMood } from '@/components/auth/AuthOwlPeek';
 import { CrowFlowWordmark } from '@/components/ui/CrowFlowWordmark';
 import { Button } from '@/components/ui/CrowButton';
 import { cn } from '@/components/crowflow/utils';
+
+interface PositionSelectProps {
+  id: string;
+  name: string;
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+  onFocus?: () => void;
+}
+
+function PositionSelect({ id, name, value, onChange, disabled, onFocus }: PositionSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(() =>
+    Math.max(0, CLUB_POSITIONS.indexOf(value as (typeof CLUB_POSITIONS)[number]))
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open) {
+      optionRefs.current[activeIdx]?.focus();
+    }
+  }, [open, activeIdx]);
+
+  const openMenu = () => {
+    if (disabled) return;
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setOpenUp(spaceBelow < 252 && rect.top > spaceBelow);
+    }
+    const idx = CLUB_POSITIONS.indexOf(value as (typeof CLUB_POSITIONS)[number]);
+    setActiveIdx(idx >= 0 ? idx : 0);
+    setOpen(true);
+    onFocus?.();
+  };
+
+  const handleSelect = (pos: string) => {
+    onChange(pos);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openMenu();
+    }
+  };
+
+  const handleOptionKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((idx + 1) % CLUB_POSITIONS.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((idx - 1 + CLUB_POSITIONS.length) % CLUB_POSITIONS.length);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIdx(CLUB_POSITIONS.length - 1);
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={rootRef} className="relative">
+      <input type="hidden" name={name} value={value} />
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-listbox`}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={handleTriggerKeyDown}
+        onFocus={onFocus}
+        className={cn(
+          'input-field flex h-11 sm:h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
+          open && 'border-[var(--accent-border)]'
+        )}
+      >
+        <span className="truncate text-ink-primary">{value}</span>
+        <ChevronDown
+          className={cn(
+            'h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 ease-calm',
+            open && 'rotate-180 text-accent'
+          )}
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div
+          id={`${id}-listbox`}
+          role="listbox"
+          aria-label="Chức vụ trong CLB"
+          className={cn(
+            'floating-panel absolute left-0 right-0 z-50 max-h-56 overflow-y-auto overscroll-contain rounded-xl p-1 animate-fade-up',
+            openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          )}
+        >
+          {CLUB_POSITIONS.map((pos, idx) => {
+            const selected = value === pos;
+            return (
+              <button
+                key={pos}
+                ref={(node) => {
+                  optionRefs.current[idx] = node;
+                }}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => handleSelect(pos)}
+                onKeyDown={(e) => handleOptionKeyDown(e, idx)}
+                className={cn(
+                  'flex h-10 sm:h-9 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm transition-colors duration-100',
+                  'focus-visible:outline-none focus-visible:bg-raised focus-visible:text-ink-primary',
+                  selected
+                    ? 'bg-accent-soft text-accent font-medium'
+                    : 'text-ink-primary hover:bg-raised'
+                )}
+              >
+                <span className="truncate">{pos}</span>
+                {selected && (
+                  <Check className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface AuthCardProps {
   initialMode: 'login' | 'register';
@@ -17,7 +181,7 @@ interface AuthCardProps {
 
 export function AuthCard({ initialMode }: AuthCardProps) {
   const router = useRouter();
-  const { login, register, theme, toggleTheme } = useAppStore();
+  const { currentUser, login, register, theme, toggleTheme } = useAppStore();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [showPwd, setShowPwd] = useState(false);
@@ -35,10 +199,71 @@ export function AuthCard({ initialMode }: AuthCardProps) {
   const [regSubmitting, setRegSubmitting] = useState(false);
   const [regError, setRegError] = useState('');
 
+  const [lookTarget, setLookTarget] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [owlMood, setOwlMood] = useState<OwlMood>('idle');
+  const [moodKey, setMoodKey] = useState(0);
+  const owlContainerRef = useRef<HTMLDivElement>(null);
+
+  const loginIdRef = useRef<HTMLInputElement>(null);
+  const loginPwdRef = useRef<HTMLInputElement>(null);
+  const regUsernameRef = useRef<HTMLInputElement>(null);
+  const regNameRef = useRef<HTMLInputElement>(null);
+  const regEmailRef = useRef<HTMLInputElement>(null);
+  const regPwdRef = useRef<HTMLInputElement>(null);
+
+  // Subtle gaze tracking across desktop fine pointers
+  useEffect(() => {
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !window.matchMedia('(pointer: fine)').matches
+    ) {
+      return;
+    }
+    let raf = 0;
+    let lastX = 0;
+    let lastY = 0;
+    const flush = () => {
+      raf = 0;
+      const el = owlContainerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + 60;
+      const nx = Math.max(-1, Math.min(1, (lastX - cx) / 280));
+      const ny = Math.max(-1, Math.min(1, (lastY - cy) / 260));
+      setLookTarget({ x: nx, y: ny });
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!raf) raf = window.requestAnimationFrame(flush);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, []);
+
+  const triggerMood = (next: OwlMood) => {
+    setOwlMood(next);
+    if (next === 'error' || next === 'happy') {
+      setMoodKey((k) => k + 1);
+    }
+  };
+
+  const lookAtTyping = (val: string) => {
+    const progress = Math.min(1, val.length / 26);
+    setLookTarget({ x: -0.65 + progress * 1.3, y: 0.72 });
+    setOwlMood('typing');
+  };
+
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setLoginError('');
     setRegError('');
+    setOwlMood('idle');
     window.history.replaceState(null, '', next === 'login' ? '/login' : '/register');
   };
 
@@ -47,7 +272,10 @@ export function AuthCard({ initialMode }: AuthCardProps) {
     setLoginError('');
     const cleanId = loginIdentifier.trim();
     if (!cleanId || !loginPassword) {
-      setLoginError('Vui lòng nhập đầy đủ tài khoản và mật khẩu.');
+      setLoginError('Vui lòng nhập đầy đủ tài khoản và mật khẩu');
+      triggerMood('error');
+      if (!cleanId) loginIdRef.current?.focus();
+      else loginPwdRef.current?.focus();
       return;
     }
     setLoginSubmitting(true);
@@ -55,8 +283,10 @@ export function AuthCard({ initialMode }: AuthCardProps) {
       const res = login(cleanId, loginPassword);
       if (!res.ok) {
         setLoginError(res.error ?? 'Không thể đăng nhập');
+        triggerMood('error');
         return;
       }
+      triggerMood('happy');
       router.push('/');
     } finally {
       setLoginSubmitting(false);
@@ -71,29 +301,44 @@ export function AuthCard({ initialMode }: AuthCardProps) {
     const cleanEmail = regEmail.trim().toLowerCase();
 
     if (!cleanUsername || !cleanName || !cleanEmail || !regPassword) {
-      setRegError('Vui lòng nhập đầy đủ tên đăng nhập, email, mật khẩu và tên hiển thị.');
+      setRegError('Vui lòng nhập đầy đủ tên đăng nhập, email, mật khẩu và tên hiển thị');
+      triggerMood('error');
+      if (!cleanUsername) regUsernameRef.current?.focus();
+      else if (!cleanName) regNameRef.current?.focus();
+      else if (!cleanEmail) regEmailRef.current?.focus();
+      else regPwdRef.current?.focus();
       return;
     }
     if (!/^[a-z0-9._-]{3,32}$/.test(cleanUsername)) {
       setRegError(
-        'Tên đăng nhập gồm 3–32 ký tự chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.'
+        'Tên đăng nhập gồm 3–32 ký tự chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang'
       );
+      triggerMood('error');
+      regUsernameRef.current?.focus();
       return;
     }
     if (cleanName.length > 50) {
-      setRegError('Tên hiển thị tối đa 50 ký tự.');
+      setRegError('Tên hiển thị tối đa 50 ký tự');
+      triggerMood('error');
+      regNameRef.current?.focus();
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setRegError('Email không đúng định dạng.');
+      setRegError('Email không đúng định dạng');
+      triggerMood('error');
+      regEmailRef.current?.focus();
       return;
     }
     if (regPassword.length < 8) {
-      setRegError('Mật khẩu phải có từ 8 ký tự trở lên.');
+      setRegError('Mật khẩu phải có từ 8 ký tự trở lên');
+      triggerMood('error');
+      regPwdRef.current?.focus();
       return;
     }
     if (regPassword.length > 128) {
-      setRegError('Mật khẩu tối đa 128 ký tự.');
+      setRegError('Mật khẩu tối đa 128 ký tự');
+      triggerMood('error');
+      regPwdRef.current?.focus();
       return;
     }
     setRegSubmitting(true);
@@ -107,12 +352,14 @@ export function AuthCard({ initialMode }: AuthCardProps) {
       });
       if (!res.ok) {
         setRegError(res.error ?? 'Không thể đăng ký');
+        triggerMood('error');
         return;
       }
       setLoginIdentifier(cleanUsername);
       setLoginPassword('');
       setRegPassword('');
       switchMode('login');
+      triggerMood('happy');
     } finally {
       setRegSubmitting(false);
     }
@@ -166,12 +413,12 @@ export function AuthCard({ initialMode }: AuthCardProps) {
           type="button"
           onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-          className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+          className="inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
         >
           {theme === 'dark' ? (
-            <Sun className="h-4 w-4" strokeWidth={1.5} />
+            <Sun className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <Moon className="h-4 w-4" strokeWidth={1.5} />
+            <Moon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           )}
         </button>
       </div>
@@ -188,12 +435,17 @@ export function AuthCard({ initialMode }: AuthCardProps) {
         </div>
 
         {/* Animated Peeking Owl + Auth Card */}
-        <div className="relative">
-          <AuthOwlPeekHead eyesClosed={showPwd} />
-          <AuthOwlPeekHands />
-          <div className="soft-card relative z-10 rounded-2xl p-4 pt-6 sm:p-6 sm:pt-7">
+        <div ref={owlContainerRef} className="relative">
+          <AuthOwlPeekHead
+            eyesClosed={showPwd}
+            lookTarget={lookTarget}
+            mood={owlMood}
+            moodKey={moodKey}
+          />
+          <AuthOwlPeekHands grippingTight={showPwd || owlMood === 'error'} />
+          <div className="soft-card relative z-10 rounded-2xl p-5 pt-6 sm:p-6">
           <div
-            className="relative mb-6 grid grid-cols-2 rounded-xl bg-raised border border-hairline p-1"
+            className="relative mb-6 grid grid-cols-2 rounded-xl bg-raised border border-hairline p-1 select-none"
             role="tablist"
             aria-label="Chọn đăng nhập hoặc đăng ký"
           >
@@ -210,7 +462,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
               aria-selected={mode === 'login'}
               onClick={() => switchMode('login')}
               className={cn(
-                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors',
+                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors select-none cursor-pointer',
                 mode === 'login' ? 'text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
@@ -222,7 +474,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
               aria-selected={mode === 'register'}
               onClick={() => switchMode('register')}
               className={cn(
-                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors',
+                'relative z-10 h-10 sm:h-9 rounded-lg text-sm font-medium transition-colors select-none cursor-pointer',
                 mode === 'register' ? 'text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
               )}
             >
@@ -237,12 +489,19 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                   Username hoặc email
                 </label>
                 <input
+                  ref={loginIdRef}
                   id="login-identifier"
                   name="identifier"
                   type="text"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={loginIdentifier}
-                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  onFocus={() => lookAtTyping(loginIdentifier)}
+                  onChange={(e) => {
+                    setLoginIdentifier(e.target.value);
+                    lookAtTyping(e.target.value);
+                  }}
                   placeholder="vd: dung hoặc dung@itsc.edu.vn"
                   className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
                   disabled={loginSubmitting}
@@ -255,10 +514,14 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 </label>
                 <div className="relative">
                   <input
+                    ref={loginPwdRef}
                     id="login-password"
+                    name="password"
                     type={showPwd ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={loginPassword}
+                    onFocus={() => setOwlMood('password')}
+                    onBlur={() => setOwlMood('idle')}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Nhập mật khẩu"
                     className="input-field h-11 sm:h-10 w-full rounded-lg pl-3 pr-11 sm:pr-10 text-sm"
@@ -270,7 +533,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                   >
-                    {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
+                    {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" /> : <Eye className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -288,8 +551,8 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 loading={loginSubmitting}
                 className="w-full"
               >
-                {loginSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
-                {!loginSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} />}
+                {loginSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                {!loginSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
               </Button>
             </form>
           ) : (
@@ -300,12 +563,19 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     Username
                   </label>
                   <input
+                    ref={regUsernameRef}
                     id="reg-username"
                     name="username"
                     type="text"
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={regUsername}
-                    onChange={(e) => setRegUsername(e.target.value)}
+                    onFocus={() => lookAtTyping(regUsername)}
+                    onChange={(e) => {
+                      setRegUsername(e.target.value);
+                      lookAtTyping(e.target.value);
+                    }}
                     placeholder="vd: nhat.huy"
                     className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
                     disabled={regSubmitting}
@@ -317,12 +587,17 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     Tên hiển thị
                   </label>
                   <input
+                    ref={regNameRef}
                     id="reg-name"
                     name="displayName"
                     type="text"
                     autoComplete="name"
                     value={regName}
-                    onChange={(e) => setRegName(e.target.value)}
+                    onFocus={() => lookAtTyping(regName)}
+                    onChange={(e) => {
+                      setRegName(e.target.value);
+                      lookAtTyping(e.target.value);
+                    }}
                     placeholder="Nguyễn Văn An"
                     className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
                     disabled={regSubmitting}
@@ -335,12 +610,19 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                   Email
                 </label>
                 <input
+                  ref={regEmailRef}
                   id="reg-email"
                   name="email"
                   type="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
+                  onFocus={() => lookAtTyping(regEmail)}
+                  onChange={(e) => {
+                    setRegEmail(e.target.value);
+                    lookAtTyping(e.target.value);
+                  }}
                   placeholder="an.nguyen@gmail.com"
                   className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
                   disabled={regSubmitting}
@@ -353,10 +635,14 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 </label>
                 <div className="relative">
                   <input
+                    ref={regPwdRef}
                     id="reg-password"
+                    name="password"
                     type={showPwd ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={regPassword}
+                    onFocus={() => setOwlMood('password')}
+                    onBlur={() => setOwlMood('idle')}
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder="Từ 8 ký tự trở lên"
                     className="input-field h-11 sm:h-10 w-full rounded-lg pl-3 pr-11 sm:pr-10 text-sm"
@@ -368,7 +654,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                     aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                   >
-                    {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
+                    {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" /> : <Eye className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -377,19 +663,14 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 <label htmlFor="reg-position" className="mb-2 block text-xs font-medium text-ink-secondary">
                   Chức vụ trong CLB
                 </label>
-                <select
+                <PositionSelect
                   id="reg-position"
+                  name="position"
                   value={regPosition}
-                  onChange={(e) => setRegPosition(e.target.value)}
-                  className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
+                  onChange={setRegPosition}
                   disabled={regSubmitting}
-                >
-                  {CLUB_POSITIONS.map((pos) => (
-                    <option key={pos} value={pos} className="bg-card text-ink-primary">
-                      {pos}
-                    </option>
-                  ))}
-                </select>
+                  onFocus={() => setLookTarget({ x: 0, y: 0.9 })}
+                />
               </div>
 
               {regError && (
@@ -405,19 +686,21 @@ export function AuthCard({ initialMode }: AuthCardProps) {
                 loading={regSubmitting}
                 className="w-full"
               >
-                {regSubmitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
-                {!regSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} />}
+                {regSubmitting ? 'Đang tạo tài khoản…' : 'Tạo tài khoản'}
+                {!regSubmitting && <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
               </Button>
             </form>
           )}
         </div>
         </div>
 
-        <p className="mt-5 text-center text-sm sm:text-xs text-ink-muted">
-          <Link href="/" className="inline-flex min-h-10 items-center px-2 hover:text-ink-primary transition-colors">
-            Quay lại Trang chủ CrowFlow
-          </Link>
-        </p>
+        {currentUser && (
+          <p className="mt-5 text-center text-sm sm:text-xs text-ink-muted">
+            <Link href="/" className="inline-flex min-h-10 items-center px-2 hover:text-ink-primary transition-colors">
+              Quay lại Trang chủ CrowFlow
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

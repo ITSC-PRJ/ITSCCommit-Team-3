@@ -64,35 +64,35 @@ export function CountdownBar({
 
   const palette = {
     completed: {
-      bar: 'bg-accent opacity-65',
+      bar: 'progress-fill opacity-65',
       text: 'text-ink-primary',
       badge: 'bg-raised border-[var(--border-strong)]',
       statusText: 'Đã hoàn thành',
       Icon: CheckCircle2,
     },
     overdue: {
-      bar: 'bg-accent',
+      bar: 'progress-fill',
       text: 'text-accent',
       badge: 'bg-accent border-accent !text-white dark:!text-[#0b0d14]',
       statusText: 'Đã quá hạn',
       Icon: AlertTriangle,
     },
     critical: {
-      bar: 'bg-accent',
+      bar: 'progress-fill',
       text: 'text-accent',
       badge: 'bg-accent border-accent !text-white dark:!text-[#0b0d14]',
       statusText: 'Rất gấp',
       Icon: AlertTriangle,
     },
     warning: {
-      bar: 'bg-accent',
+      bar: 'progress-fill',
       text: 'text-accent',
       badge: 'bg-accent-soft border-[var(--accent-border)]',
       statusText: 'Sắp đến hạn',
       Icon: Clock,
     },
     calm: {
-      bar: 'bg-accent opacity-80',
+      bar: 'progress-fill opacity-85',
       text: 'text-ink-primary',
       badge: 'bg-accent-soft border-[var(--accent-border)] text-accent',
       statusText: 'Ổn định',
@@ -139,15 +139,25 @@ export function CountdownBar({
             Mục tiêu đã chốt hoàn tất
           </p>
         ) : (
-          <div className="flex items-baseline gap-2 font-mono tabular-nums">
+          <div className="flex items-center gap-2 font-mono tabular-nums">
             {urgency === 'overdue' && (
               <span className="font-sans text-xs font-medium">Trễ</span>
             )}
-            <span className={cn(compact ? 'text-lg' : 'text-2xl', 'font-medium')}>
-              {dur.days}
+            <span
+              className={cn(
+                compact ? 'text-base' : 'text-xl',
+                'inline-flex items-baseline gap-1 rounded-lg border border-hairline bg-card px-2 py-0.5 font-medium'
+              )}
+            >
+              <span>{dur.days}</span>
+              <span className="font-sans text-xs font-normal text-ink-muted">ngày</span>
             </span>
-            <span className="font-sans text-xs text-ink-muted">ngày</span>
-            <span className={cn(compact ? 'text-lg' : 'text-2xl', 'font-medium')}>
+            <span
+              className={cn(
+                compact ? 'text-base' : 'text-xl',
+                'inline-flex items-center rounded-lg border border-hairline bg-card px-2 py-0.5 font-medium'
+              )}
+            >
               {dur.hours}:{dur.minutes}:{dur.seconds}
             </span>
           </div>

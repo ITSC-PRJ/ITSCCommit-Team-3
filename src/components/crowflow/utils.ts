@@ -1,4 +1,4 @@
-import type { Project, Task } from '@/components/crowflow/types';
+import type { Project, ProjectStatus, Task } from '@/components/crowflow/types';
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
@@ -10,12 +10,48 @@ export interface ProgressStats {
   percent: number;
 }
 
-export function calculateProjectProgress(projectId: string, tasks: Task[]): ProgressStats {
+export function getTaskProgressFraction(task: Task): number {
+  if (task.status === 'Hoàn thành') return 1;
+  const checklist = Array.isArray(task.checklist) ? task.checklist : [];
+  const clTotal = checklist.length;
+  const clRatio =
+    clTotal > 0 ? checklist.filter((item) => item.completed).length / clTotal : null;
+
+  if (task.status === 'Chờ kiểm tra') {
+    return clRatio !== null ? Math.max(0.8, 0.75 + clRatio * 0.15) : 0.85;
+  }
+  if (task.status === 'Đang làm') {
+    return clRatio !== null ? 0.15 + clRatio * 0.65 : 0.4;
+  }
+  // 'Đã giao'
+  return clRatio !== null ? clRatio * 0.65 : 0;
+}
+
+export function isTaskCompletedAndExpired(task: Task, nowMs: number): boolean {
+  if (task.status !== 'Hoàn thành') return false;
+  const deadlineMs = new Date(task.deadline).getTime();
+  return !Number.isNaN(deadlineMs) && deadlineMs < nowMs;
+}
+
+export function calculateProjectProgress(
+  projectId: string,
+  tasks: Task[],
+  projectStatus?: ProjectStatus
+): ProgressStats {
   const projectTasks = tasks.filter((t) => t.projectId === projectId);
   const total = projectTasks.length;
-  if (total === 0) return { completed: 0, total: 0, percent: 0 };
+  if (total === 0) {
+    return { completed: 0, total: 0, percent: projectStatus === 'completed' ? 100 : 0 };
+  }
   const completed = projectTasks.filter((t) => t.status === 'Hoàn thành').length;
-  const percent = Math.round((completed / total) * 100);
+  if (projectStatus === 'completed') {
+    return { completed, total, percent: 100 };
+  }
+  const sumFraction = projectTasks.reduce(
+    (sum, task) => sum + getTaskProgressFraction(task),
+    0
+  );
+  const percent = Math.round((sumFraction / total) * 100);
   return { completed, total, percent };
 }
 
@@ -28,7 +64,10 @@ export function calculateProjectProgress(projectId: string, tasks: Task[]): Prog
 export function sortProjects(projects: Project[], tasks: Task[]): Project[] {
   const progressMap = new Map<string, number>();
   for (const project of projects) {
-    progressMap.set(project.id, calculateProjectProgress(project.id, tasks).percent);
+    progressMap.set(
+      project.id,
+      calculateProjectProgress(project.id, tasks, project.status).percent
+    );
   }
 
   return [...projects].sort((a, b) => {
@@ -84,26 +123,34 @@ export function formatDateTimeVN(iso: string): string {
   return `${time} · ${date}`;
 }
 
-export function formatRelativeTimeVN(iso: string, nowMs?: number): string {
+export function formatRelativeTimeVN(iso: string, nowMs?: number | null): string {
   const d = new Date(iso).getTime();
+  if (Number.isNaN(d)) return '';
+  if (nowMs === null) return formatDateVN(iso);
   const base = nowMs ?? Date.now();
   const diffSec = Math.floor((base - d) / 1000);
-  if (diffSec < 0) return 'Vừa xong';
-  if (diffSec < 60) return `${diffSec} giây trước`;
+  if (diffSec < 5) return 'Vừa xong';
+  const rtf = new Intl.RelativeTimeFormat('vi-VN', { numeric: 'auto' });
+  if (diffSec < 60) return rtf.format(-diffSec, 'second');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} phút trước`;
+  if (diffMin < 60) return rtf.format(-diffMin, 'minute');
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} giờ trước`;
+  if (diffHour < 24) return rtf.format(-diffHour, 'hour');
   const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 30) return `${diffDay} ngày trước`;
+  if (diffDay < 30) return rtf.format(-diffDay, 'day');
   return formatDateVN(iso);
 }
 
 export function formatFileSize(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '0 KB';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  const fmt0 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+  if (!bytes || bytes <= 0) return `${fmt0.format(0)}\u00A0KB`;
+  if (bytes < 1024) return `${fmt0.format(bytes)}\u00A0B`;
+  if (bytes < 1024 * 1024) {
+    const fmt1 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return `${fmt1.format(bytes / 1024)}\u00A0KB`;
+  }
+  const fmt2 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${fmt2.format(bytes / (1024 * 1024))}\u00A0MB`;
 }
 
 export function stripVietnameseTones(input: string): string {

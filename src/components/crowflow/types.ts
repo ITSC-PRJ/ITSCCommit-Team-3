@@ -101,6 +101,27 @@ export interface TaskReport {
 
 export type BotMessageType = 'zalo_command' | 'system' | 'update' | 'report';
 
+export type ZaloConfirmationStatus = 'pending' | 'confirmed' | 'rejected';
+
+export interface ZaloBotEventMeta {
+  sourceChat: string;
+  zaloSenderName: string;
+  rawZaloText: string;
+  /** Chỉ có giá trị sau khi Admin xác nhận và dự án được đưa vào danh sách `projects`. */
+  projectId?: string;
+  projectCode?: string;
+  projectName: string;
+  projectDescription?: string;
+  projectDeadline: string;
+  memberIds?: string[];
+  memberCount: number;
+  confirmationStatus: ZaloConfirmationStatus;
+  confirmedAt?: string;
+  confirmedBy?: string;
+  editedAt?: string;
+  editedBy?: string;
+}
+
 export interface BotMessage {
   id: string;
   projectCode?: string;
@@ -110,6 +131,7 @@ export interface BotMessage {
   type: BotMessageType;
   createdAt: string;
   unread?: boolean;
+  zaloEvent?: ZaloBotEventMeta;
 }
 
 export interface ToastItem {

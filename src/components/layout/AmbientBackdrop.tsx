@@ -11,30 +11,52 @@ export function AmbientBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pathname = usePathname();
 
-  // Cursor-following light glow (GPU transform/gradient vars, zero React re-renders)
+  // Cursor-following ambient glow (smooth spring lerp, zero React re-renders)
   useEffect(() => {
     const el = glowRef.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      !el ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !window.matchMedia('(pointer: fine)').matches
+    ) {
+      return;
+    }
 
     let raf = 0;
-    let x = 0;
-    let y = 0;
+    let targetX = window.innerWidth / 2;
+    let targetY = window.innerHeight / 3;
+    let curX = targetX;
+    let curY = targetY;
     let visible = false;
+    let dimmed = false;
 
     const flush = () => {
       raf = 0;
-      el.style.setProperty('--cx', `${x}px`);
-      el.style.setProperty('--cy', `${y}px`);
-      if (!visible) {
-        visible = true;
-        el.style.opacity = '1';
+      const dx = targetX - curX;
+      const dy = targetY - curY;
+      curX += dx * 0.16;
+      curY += dy * 0.16;
+      el.style.setProperty('--cx', `${curX.toFixed(1)}px`);
+      el.style.setProperty('--cy', `${curY.toFixed(1)}px`);
+      el.style.opacity = visible ? (dimmed ? '0.4' : '1') : '0';
+      if (visible && (Math.abs(dx) > 0.6 || Math.abs(dy) > 0.6)) {
+        raf = requestAnimationFrame(flush);
       }
     };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      x = e.clientX;
-      y = e.clientY;
+      targetX = e.clientX;
+      targetY = e.clientY;
+      if (!visible) {
+        curX = targetX;
+        curY = targetY;
+        visible = true;
+      }
+      const target = e.target;
+      dimmed =
+        target instanceof Element &&
+        Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
       if (!raf) raf = requestAnimationFrame(flush);
     };
 
@@ -52,7 +74,7 @@ export function AmbientBackdrop() {
     };
   }, []);
 
-  // Subtle glowing particle trail following fine pointers (canvas pauses when idle)
+  // Delicate silk ribbon trail + rare 4-point starlight flecks + subtle click ripple
   useEffect(() => {
     const canvas = canvasRef.current;
     if (
@@ -66,21 +88,31 @@ export function AmbientBackdrop() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    type Particle = {
+    type TrailPoint = { x: number; y: number; life: number };
+    type Spark = {
       x: number;
       y: number;
       vx: number;
       vy: number;
-      r: number;
+      size: number;
+      rot: number;
+      vrot: number;
       life: number;
       decay: number;
+      cyan: boolean;
     };
+    type Ripple = { x: number; y: number; r: number; life: number };
 
-    const particles: Particle[] = [];
-    const MAX_PARTICLES = 42;
+    const trail: TrailPoint[] = [];
+    const sparks: Spark[] = [];
+    const ripples: Ripple[] = [];
+    const MAX_TRAIL = 14;
+    const MAX_SPARKS = 14;
     let raf = 0;
-    let lastX = -100;
-    let lastY = -100;
+    let lastX = -200;
+    let lastY = -200;
+    let sparkAccum = 0;
+    let dimFactor = 1;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -91,81 +123,187 @@ export function AmbientBackdrop() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
+    const drawStar4 = (x: number, y: number, r: number, rot: number) => {
+      const inner = r * 0.28;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? r : inner;
+        const angle = (i * Math.PI) / 4;
+        const px = Math.cos(angle) * rad;
+        const py = Math.sin(angle) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const spawnSpark = (x: number, y: number, vx: number, vy: number, size: number) => {
+      if (sparks.length >= MAX_SPARKS) sparks.shift();
+      sparks.push({
+        x,
+        y,
+        vx,
+        vy,
+        size,
+        rot: Math.random() * Math.PI * 0.5,
+        vrot: (Math.random() - 0.5) * 0.045,
+        life: 1,
+        decay: 0.022 + Math.random() * 0.016,
+        cyan: Math.random() < 0.42,
+      });
+    };
+
     const draw = () => {
       raf = 0;
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       const isDark = document.documentElement.classList.contains('dark');
-      const rgb = isDark ? '167, 145, 255' : '99, 71, 214';
-      const maxAlpha = isDark ? 0.65 : 0.45;
+      const primaryRgb = isDark ? '167, 145, 255' : '73, 52, 189';
+      const cyanRgb = isDark ? '125, 222, 255' : '37, 99, 235';
+      const ribbonAlpha = (isDark ? 0.34 : 0.2) * dimFactor;
+      const sparkAlpha = (isDark ? 0.62 : 0.42) * dimFactor;
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.96;
-        p.vy *= 0.96;
-        p.life -= p.decay;
-
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-
-        const alpha = p.life * maxAlpha;
-        const glowR = p.r * 3.2;
-
-        // Soft outer halo (cheaper than shadowBlur)
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.22})`;
-        ctx.fill();
-
-        // Luminous inner core
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (0.5 + 0.5 * p.life), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
-        ctx.fill();
+      // 1) Tapered silk ribbon connecting recent cursor points
+      for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].life -= 0.055;
+        if (trail[i].life <= 0) trail.splice(i, 1);
       }
 
-      if (particles.length > 0) {
+      if (trail.length > 2) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < trail.length; i++) {
+          const p0 = trail[i - 1];
+          const p1 = trail[i];
+          const t = i / trail.length;
+          const alpha = Math.min(p0.life, p1.life) * t * ribbonAlpha;
+          if (alpha <= 0.005) continue;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineWidth = Math.max(0.4, t * 2.1);
+          ctx.strokeStyle = `rgba(${i > trail.length - 4 ? cyanRgb : primaryRgb}, ${alpha.toFixed(3)})`;
+          ctx.stroke();
+        }
+      }
+
+      // 2) Rare 4-point starlight flecks drifting gently away
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.94;
+        s.vy = s.vy * 0.94 - 0.015;
+        s.rot += s.vrot;
+        s.life -= s.decay;
+        if (s.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        const a = s.life * s.life * sparkAlpha;
+        ctx.fillStyle = `rgba(${s.cyan ? cyanRgb : primaryRgb}, ${a.toFixed(3)})`;
+        drawStar4(s.x, s.y, s.size * (0.45 + 0.55 * s.life), s.rot);
+      }
+
+      // 3) Subtle click ring ripple
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += (26 - rp.r) * 0.14;
+        rp.life -= 0.045;
+        if (rp.life <= 0) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        const a = rp.life * (isDark ? 0.34 : 0.22);
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(${cyanRgb}, ${a.toFixed(3)})`;
+        ctx.stroke();
+      }
+
+      if (trail.length > 0 || sparks.length > 0 || ripples.length > 0) {
         raf = requestAnimationFrame(draw);
       }
     };
 
+    const ensureLoop = () => {
+      if (!raf) raf = requestAnimationFrame(draw);
+    };
+
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
+      const target = e.target;
+      dimFactor =
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+          ? 0.35
+          : 1;
+
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
-      if (Math.hypot(dx, dy) < 8) return;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) return;
       lastX = e.clientX;
       lastY = e.clientY;
 
-      const count = Math.hypot(dx, dy) > 36 ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        if (particles.length >= MAX_PARTICLES) particles.shift();
+      if (trail.length >= MAX_TRAIL) trail.shift();
+      trail.push({ x: e.clientX, y: e.clientY, life: 1 });
+
+      // Spawn a subtle 4-point star only after enough travel (never noisy)
+      sparkAccum += dist;
+      if (sparkAccum >= 46 && dimFactor > 0.5) {
+        sparkAccum = 0;
         const angle = Math.random() * Math.PI * 2;
-        const speed = 0.25 + Math.random() * 0.65;
-        particles.push({
-          x: e.clientX + (Math.random() - 0.5) * 8,
-          y: e.clientY + (Math.random() - 0.5) * 8,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.2,
-          r: 1.4 + Math.random() * 1.6,
-          life: 1,
-          decay: 0.018 + Math.random() * 0.014,
-        });
+        const speed = 0.2 + Math.random() * 0.45;
+        spawnSpark(
+          e.clientX + (Math.random() - 0.5) * 10,
+          e.clientY + (Math.random() - 0.5) * 10,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          2.6 + Math.random() * 1.8
+        );
       }
 
-      if (!raf) raf = requestAnimationFrame(draw);
+      ensureLoop();
+    };
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      ripples.push({ x: e.clientX, y: e.clientY, r: 4, life: 1 });
+      for (let i = 0; i < 3; i++) {
+        const angle = (Math.PI * 2 * i) / 3 + Math.random() * 0.5;
+        const speed = 0.55 + Math.random() * 0.55;
+        spawnSpark(
+          e.clientX,
+          e.clientY,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          3 + Math.random() * 1.4
+        );
+      }
+      ensureLoop();
+    };
+
+    const onLeave = () => {
+      trail.length = 0;
     };
 
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
     return () => {
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerleave', onLeave);
     };
   }, []);
 
@@ -198,13 +336,19 @@ export function AmbientBackdrop() {
           }
         }
       },
-      { threshold: 0.02, rootMargin: '0px' }
+      { threshold: 0.01, rootMargin: '80px 0px' }
     );
 
     const register = (root: ParentNode) => {
-      const nodes = root.querySelectorAll<HTMLElement>('.soft-card, section');
+      const nodes = root.querySelectorAll<HTMLElement>('.soft-card');
       nodes.forEach((node) => {
-        if (seen.has(node) || node.closest('[role="dialog"], [role="menu"]')) return;
+        if (
+          seen.has(node) ||
+          node.classList.contains('animate-stagger') ||
+          node.closest('[role="dialog"], [role="menu"]')
+        ) {
+          return;
+        }
         seen.add(node);
         node.classList.add('reveal-pending');
         io.observe(node);
@@ -217,7 +361,12 @@ export function AmbientBackdrop() {
       for (const m of mutations) {
         m.addedNodes.forEach((n) => {
           if (!(n instanceof HTMLElement)) return;
-          if (n.matches('.soft-card, section') && !seen.has(n) && !n.closest('[role="dialog"], [role="menu"]')) {
+          if (
+            n.matches('.soft-card') &&
+            !n.classList.contains('animate-stagger') &&
+            !seen.has(n) &&
+            !n.closest('[role="dialog"], [role="menu"]')
+          ) {
             seen.add(n);
             n.classList.add('reveal-pending');
             io.observe(n);

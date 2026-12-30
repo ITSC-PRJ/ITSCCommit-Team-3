@@ -59,6 +59,7 @@ export function ConfirmDeleteModal({
             <AlertTriangle
               className="mt-0.5 h-4 w-4 shrink-0 text-accent"
               strokeWidth={1.5}
+              aria-hidden="true"
             />
             <div className="space-y-1 text-sm text-ink-primary">
               <p>
@@ -90,6 +91,7 @@ export function ConfirmDeleteModal({
             <Trash2
               className="mt-0.5 h-4 w-4 shrink-0 text-[#dc2626] dark:text-[#f29598]"
               strokeWidth={1.5}
+              aria-hidden="true"
             />
             <div className="space-y-1 text-sm text-ink-primary">
               <p className="font-medium text-[#b91c1c] dark:text-[#f29598]">
@@ -107,7 +109,7 @@ export function ConfirmDeleteModal({
               Quay lại
             </Button>
             <Button variant="danger" onClick={handleFinalConfirm}>
-              <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+              <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               Xóa vĩnh viễn
             </Button>
           </div>

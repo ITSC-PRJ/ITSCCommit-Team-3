@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { cn, toDateKey } from '@/components/crowflow/utils';
 
@@ -22,13 +22,16 @@ function parseDateKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+const DATE_LABEL_FMT = new Intl.DateTimeFormat('vi-VN', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
 function formatDateLabel(key: string): string {
   const dt = parseDateKey(key);
-  const weekdayNames = ['CN', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7'];
-  const wd = weekdayNames[dt.getDay()];
-  const dd = String(dt.getDate()).padStart(2, '0');
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  return `${wd}, ${dd}/${mm}/${dt.getFullYear()}`;
+  return DATE_LABEL_FMT.format(dt);
 }
 
 export function DeadlinePicker({
@@ -39,13 +42,19 @@ export function DeadlinePicker({
   disallowPast = false,
 }: DeadlinePickerProps) {
   const [openPanel, setOpenPanel] = useState<'date' | 'time' | null>(null);
+  const [todayKey, setTodayKey] = useState('');
   const [viewMonth, setViewMonth] = useState(() => {
     const dt = parseDateKey(date);
     return { year: dt.getFullYear(), month: dt.getMonth() };
   });
   const containerRef = useRef<HTMLDivElement>(null);
+  const dateLabelId = useId();
+  const timeLabelId = useId();
 
-  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  useEffect(() => {
+    setTodayKey(toDateKey(new Date()));
+  }, []);
+
   const [selectedHour = '23', selectedMinute = '59'] = (time || '23:59').split(':');
 
   useEffect(() => {
@@ -114,11 +123,12 @@ export function DeadlinePicker({
       {/* Dual Trigger Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <span className="mb-2 block text-xs font-medium text-ink-secondary">
+          <span id={dateLabelId} className="mb-2 block text-xs font-medium text-ink-secondary">
             Ngày deadline <span className="text-[#e5484d]">*</span>
           </span>
           <button
             type="button"
+            aria-labelledby={dateLabelId}
             aria-expanded={openPanel === 'date'}
             onClick={() => {
               const dt = parseDateKey(date);
@@ -134,6 +144,7 @@ export function DeadlinePicker({
               <Calendar
                 className={cn('h-4 w-4 shrink-0', openPanel === 'date' ? 'text-accent' : 'text-ink-muted')}
                 strokeWidth={1.5}
+                aria-hidden="true"
               />
               <span className="truncate font-medium text-ink-primary">
                 {date ? formatDateLabel(date) : 'Chọn ngày'}
@@ -145,16 +156,18 @@ export function DeadlinePicker({
                 openPanel === 'date' && 'rotate-180 text-accent'
               )}
               strokeWidth={1.5}
+              aria-hidden="true"
             />
           </button>
         </div>
 
         <div>
-          <span className="mb-2 block text-xs font-medium text-ink-secondary">
+          <span id={timeLabelId} className="mb-2 block text-xs font-medium text-ink-secondary">
             Giờ deadline
           </span>
           <button
             type="button"
+            aria-labelledby={timeLabelId}
             aria-expanded={openPanel === 'time'}
             onClick={() => setOpenPanel((p) => (p === 'time' ? null : 'time'))}
             className={cn(
@@ -166,6 +179,7 @@ export function DeadlinePicker({
               <Clock
                 className={cn('h-4 w-4 shrink-0', openPanel === 'time' ? 'text-accent' : 'text-ink-muted')}
                 strokeWidth={1.5}
+                aria-hidden="true"
               />
               <span className="font-mono font-medium text-ink-primary tabular-nums">
                 {time || '23:59'}
@@ -177,6 +191,7 @@ export function DeadlinePicker({
                 openPanel === 'time' && 'rotate-180 text-accent'
               )}
               strokeWidth={1.5}
+              aria-hidden="true"
             />
           </button>
         </div>
@@ -212,7 +227,7 @@ export function DeadlinePicker({
               aria-label="Tháng trước"
               className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
             >
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
             <span className="text-sm font-medium text-ink-primary tabular-nums">
               Tháng {viewMonth.month + 1}, {viewMonth.year}
@@ -223,7 +238,7 @@ export function DeadlinePicker({
               aria-label="Tháng sau"
               className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-hairline bg-raised text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
             >
-              <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
+              <ChevronRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
 
@@ -301,7 +316,7 @@ export function DeadlinePicker({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-hairline pt-3">
             <div>
               <p className="mb-2 text-xs font-medium text-ink-muted">Giờ</p>
-              <div className="grid max-h-48 sm:max-h-40 grid-cols-6 sm:grid-cols-4 gap-1 overflow-y-auto pr-1">
+              <div className="grid max-h-48 sm:max-h-40 grid-cols-6 sm:grid-cols-4 gap-1 overflow-y-auto overscroll-contain pr-1">
                 {hours.map((h) => {
                   const active = selectedHour === h;
                   return (

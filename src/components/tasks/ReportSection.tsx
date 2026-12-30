@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
-import { Link2, Paperclip, Send, ExternalLink, FileText, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link2, Send, ExternalLink, FileText } from 'lucide-react';
 import type { Project, ReportStatus, Task } from '@/components/crowflow/types';
 import { useAppStore } from '@/components/crowflow/store';
 import { cn, formatFileSize, formatRelativeTimeVN } from '@/components/crowflow/utils';
@@ -16,16 +16,42 @@ interface ReportSectionProps {
 
 export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProps) {
   const { users, reports, canManageProject, submitReport, updateReportStatus } = useAppStore();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const canManage = canManageProject(project.id);
 
   const [selectedTaskId, setSelectedTaskId] = useState(fixedTaskId ?? tasks[0]?.id ?? '');
   const [link, setLink] = useState('');
-  const [fileMeta, setFileMeta] = useState<{ name: string; size: number } | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [filterTaskId, setFilterTaskId] = useState<string>(fixedTaskId ?? 'all');
+  const [urlReady, setUrlReady] = useState(false);
+
+  useEffect(() => {
+    if (fixedTaskId) {
+      setSelectedTaskId(fixedTaskId);
+      return;
+    }
+    setSelectedTaskId((prev) =>
+      prev && tasks.some((t) => t.id === prev) ? prev : tasks[0]?.id ?? ''
+    );
+  }, [fixedTaskId, tasks]);
+
+  useEffect(() => {
+    if (fixedTaskId) return;
+    const param = new URLSearchParams(window.location.search).get('reportTask');
+    if (param) setFilterTaskId(param);
+    setUrlReady(true);
+  }, [fixedTaskId]);
+
+  useEffect(() => {
+    if (fixedTaskId || !urlReady) return;
+    const params = new URLSearchParams(window.location.search);
+    if (filterTaskId === 'all') params.delete('reportTask');
+    else params.set('reportTask', filterTaskId);
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }, [fixedTaskId, urlReady, filterTaskId]);
 
   const userMap = useMemo(() => {
     const map = new Map<string, (typeof users)[number]>();
@@ -47,12 +73,6 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [reports, project.id, tasks, filterTaskId, fixedTaskId]);
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setFileMeta({ name: file.name, size: file.size });
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -65,16 +85,14 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
       setError('Link đính kèm cần bắt đầu bằng http:// hoặc https://');
       return;
     }
-    if (!message.trim() && !link.trim() && !fileMeta) {
-      setError('Vui lòng nhập ghi chú, link hoặc chọn tệp báo cáo');
+    if (!message.trim() && !link.trim()) {
+      setError('Vui lòng nhập ghi chú hoặc link báo cáo');
       return;
     }
     const res = submitReport({
       projectId: project.id,
       taskId: targetTask,
       link: link.trim() || undefined,
-      fileName: fileMeta?.name,
-      fileSize: fileMeta?.size,
       message: message.trim() || 'Đã đính kèm báo cáo công việc',
     });
     if (!res.ok) {
@@ -82,9 +100,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
       return;
     }
     setLink('');
-    setFileMeta(null);
     setMessage('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const statusOptions: Array<{ id: ReportStatus; label: string }> = [
@@ -99,9 +115,6 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
         <h2 className="text-lg font-medium text-ink-primary">
           Nộp báo cáo & trao đổi tiến độ
         </h2>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Đính kèm link Drive, Figma, GitHub hoặc tệp mô phỏng theo từng task
-        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="soft-card rounded-2xl p-4 sm:p-5 space-y-4">
@@ -113,6 +126,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
               </label>
               <select
                 id="report-task"
+                name="taskId"
                 value={selectedTaskId}
                 onChange={(e) => setSelectedTaskId(e.target.value)}
                 className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
@@ -138,18 +152,22 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
               <Link2
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
                 strokeWidth={1.5}
+                aria-hidden="true"
               />
               <input
                 id="report-link"
+                name="link"
                 type="url"
+                autoComplete="off"
+                spellCheck={false}
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                placeholder="https://www.figma.com/file/..."
+                placeholder="https://www.figma.com/file/…"
                 className="input-field h-11 sm:h-10 w-full rounded-lg pl-9 pr-3 text-sm"
               />
             </div>
             <p className="mt-1.5 text-xs text-ink-muted">
-              Nộp link hợp lệ (http:// hoặc https://) sẽ tự chuyển task sang &ldquo;Chờ kiểm tra&rdquo;.
+              Nộp link hợp lệ (http:// hoặc https://) sẽ tự chuyển task sang &ldquo;Chờ kiểm tra&rdquo;
             </p>
           </div>
         </div>
@@ -160,54 +178,19 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
           </label>
           <textarea
             id="report-message"
+            name="message"
+            autoComplete="off"
             rows={2}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Tóm tắt phần đã xong hoặc vướng mắc cần hỗ trợ"
-            className="input-field w-full rounded-lg px-3 py-2 text-sm resize-none"
+            className="input-field w-full rounded-lg px-3 py-2 text-sm resize-y"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              onChange={handleFilePick}
-              className="sr-only"
-              id="report-file-upload"
-            />
-            <label
-              htmlFor="report-file-upload"
-              className="inline-flex h-10 sm:h-9 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-primary hover:border-[var(--border-strong)] cursor-pointer transition-colors"
-            >
-              <Paperclip className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
-              Chọn tệp (mô phỏng)
-            </label>
-            {fileMeta && (
-              <span className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-1 text-xs text-ink-secondary">
-                <FileText className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
-                <span className="max-w-[180px] truncate text-ink-primary">{fileMeta.name}</span>
-                <span className="font-mono text-xs text-ink-muted tabular-nums">
-                  {formatFileSize(fileMeta.size)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFileMeta(null);
-                    if (fileInputRef.current) fileInputRef.current.value = '';
-                  }}
-                  aria-label="Bỏ chọn tệp"
-                  className="text-ink-muted hover:text-ink-primary"
-                >
-                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
-                </button>
-              </span>
-            )}
-          </div>
-
+        <div className="flex justify-end">
           <Button type="submit" variant="primary" size="md" disabled={tasks.length === 0} className="w-full sm:w-auto">
-            <Send className="h-4 w-4" strokeWidth={1.5} />
+            <Send className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             Gửi báo cáo
           </Button>
         </div>
@@ -259,7 +242,10 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
           const author = userMap.get(report.authorId);
           const task = taskMap.get(report.taskId);
           return (
-            <div key={report.id} className="soft-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div
+              key={report.id}
+              className="soft-card rounded-2xl p-4 sm:p-5 space-y-3 transition-colors hover:border-[var(--border-strong)]"
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   {author && (
@@ -293,6 +279,7 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
 
                 {canManage ? (
                   <select
+                    name="reportStatus"
                     aria-label="Đổi trạng thái báo cáo"
                     value={report.status}
                     onChange={(e) =>
@@ -320,15 +307,19 @@ export function ReportSection({ project, tasks, fixedTaskId }: ReportSectionProp
                       href={report.link}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-9 sm:min-h-8 max-w-full min-w-0 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-1.5 text-xs font-medium text-accent hover:border-[var(--border-strong)] transition-colors"
+                      className="group/ext inline-flex min-h-9 sm:min-h-8 max-w-full min-w-0 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-1.5 text-xs font-medium text-accent hover:border-[var(--border-strong)] transition-colors"
                     >
-                      <ExternalLink className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                      <ExternalLink
+                        className="h-4 w-4 shrink-0 transition-transform duration-150 ease-calm group-hover/ext:translate-x-0.5 group-hover/ext:-translate-y-0.5"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                       <span className="min-w-0 truncate">{report.link}</span>
                     </a>
                   )}
                   {report.fileName && (
                     <span className="inline-flex min-h-9 sm:min-h-8 max-w-full min-w-0 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-1.5 text-xs text-ink-primary">
-                      <FileText className="h-4 w-4 text-ink-muted shrink-0" strokeWidth={1.5} />
+                      <FileText className="h-4 w-4 text-ink-muted shrink-0" strokeWidth={1.5} aria-hidden="true" />
                       <span className="min-w-0 truncate">{report.fileName}</span>
                       {report.fileSize && (
                         <span className="shrink-0 whitespace-nowrap font-mono text-xs text-ink-muted tabular-nums">
