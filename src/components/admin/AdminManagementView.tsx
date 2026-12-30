@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Shield, ShieldAlert, UserPlus, Search, Trash2 } from 'lucide-react';
+import { Shield, ShieldAlert, Search, Trash2, Users } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import { CLUB_POSITIONS, type SystemRole, type User } from '@/components/crowflow/types';
 import { Avatar, RoleBadge } from '@/components/ui/Badge';
@@ -13,32 +13,22 @@ import { GoogleSheetsSyncPanel } from './GoogleSheetsSyncPanel';
 
 export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' | 'users' }) {
   const {
-    users,
     clubMembers,
     tasks,
     currentUser,
     isAdmin,
-    addMemberByEmail,
     removeMember,
     updateUserRole,
     updateUserPosition,
-    switchDemoRole,
     addToast,
   } = useAppStore();
 
-  const [newEmail, setNewEmail] = useState('');
-  const [addError, setAddError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingRoleChange, setPendingRoleChange] = useState<{
     user: User;
     nextRole: SystemRole;
   } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<User | null>(null);
-
-  const unregisteredCandidates = useMemo(
-    () => users.filter((u) => u.inClub === false),
-    [users]
-  );
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -55,7 +45,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
     return (
       <div className="soft-card rounded-2xl p-8 text-center max-w-lg mx-auto my-8 space-y-4">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-raised border border-hairline">
-          <ShieldAlert className="h-5 w-5 text-[#dc2626] dark:text-[#e5484d]" strokeWidth={1.5} />
+          <ShieldAlert className="h-5 w-5 text-[#dc2626] dark:text-[#e5484d]" strokeWidth={1.5} aria-hidden="true" />
         </div>
         <h1 className="text-xl font-medium text-ink-primary">
           Khu vực chỉ dành cho Admin
@@ -64,12 +54,17 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
           Tài khoản hiện tại không có quyền quản lý thành viên, phân quyền và đồng bộ Google Sheets.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-          <Button variant="primary" onClick={() => switchDemoRole('admin')}>
-            Chuyển sang Admin (Demo)
-          </Button>
+          {!currentUser && (
+            <Link
+              href="/login"
+              className="btn-primary inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium transition-colors"
+            >
+              Đăng nhập
+            </Link>
+          )}
           <Link
             href="/"
-            className="inline-flex h-9 items-center rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary"
+            className="inline-flex h-9 items-center rounded-lg border border-hairline bg-raised px-4 text-sm font-medium text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             Quay lại trang chủ
           </Link>
@@ -77,21 +72,6 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
       </div>
     );
   }
-
-  const handleAddMember = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAddError('');
-    if (!newEmail.trim()) {
-      setAddError('Vui lòng nhập email thành viên');
-      return;
-    }
-    const res = addMemberByEmail(newEmail);
-    if (!res.ok) {
-      setAddError(res.error ?? 'Không thể thêm thành viên');
-      return;
-    }
-    setNewEmail('');
-  };
 
   const confirmRoleChange = () => {
     if (!pendingRoleChange) return;
@@ -124,7 +104,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
   const deleteImpact = pendingDelete
     ? (() => {
         const taskCount = tasks.filter((t) => t.assigneeIds.includes(pendingDelete.id)).length;
-        return `Thành viên đang được gán ${taskCount} task. Khi xóa, thông tin đăng ký vẫn được giữ lại để thêm lại bằng email sau này.`;
+        return `Thành viên đang được gán ${taskCount} task. Khi xóa, tài khoản sẽ bị gỡ khỏi danh sách CLB và các task/dự án liên quan.`;
       })()
     : undefined;
 
@@ -138,82 +118,24 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
               : 'Quản lý CLB ITSC'}
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Thêm thành viên bằng email đã đăng ký, gán chức vụ, phân quyền và xem thống kê Google Sheets
+            Quản lý thành viên đã đăng ký, gán chức vụ, phân quyền và xem thống kê Google Sheets
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-          <span className="rounded-lg border border-hairline bg-card px-3 py-2 font-mono tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 py-2 font-mono tabular-nums">
+            <Users className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
             {clubMembers.length} thành viên
           </span>
-          <span className="rounded-lg border border-hairline bg-card px-3 py-2 font-mono tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 py-2 font-mono tabular-nums">
+            <Shield className="h-3.5 w-3.5 text-accent" strokeWidth={1.5} aria-hidden="true" />
             {adminCount} Admin
           </span>
         </div>
       </div>
 
-      {/* Add Member Form (Email only — auto-fills profile from registered account) */}
-      <section className="soft-card rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised border border-hairline">
-            <UserPlus className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
-          </span>
-          <div>
-            <h2 className="text-base font-medium text-ink-primary">Thêm thành viên</h2>
-            <p className="text-xs text-ink-secondary">
-              Chỉ cần nhập email — họ tên, chức vụ và ảnh đại diện sẽ tự động lấy từ tài khoản đã đăng ký
-            </p>
-          </div>
-        </div>
-
-        <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-          <div className="flex-1">
-            <label htmlFor="admin-add-email" className="mb-2 block text-xs font-medium text-ink-secondary">
-              Email thành viên <span className="text-[#e5484d]">*</span>
-            </label>
-            <input
-              id="admin-add-email"
-              type="email"
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="minh.tran@gmail.com"
-              className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
-            />
-          </div>
-          <Button type="submit" variant="primary" size="md" className="h-11 w-full sm:h-10 sm:w-auto sm:px-6 shrink-0">
-            <UserPlus className="h-4 w-4" strokeWidth={1.5} />
-            Thêm thành viên
-          </Button>
-        </form>
-
-        {unregisteredCandidates.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-            <span>Tài khoản đã đăng ký chờ thêm:</span>
-            {unregisteredCandidates.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => {
-                  setNewEmail(u.email);
-                  setAddError('');
-                }}
-                className="rounded-md border border-hairline bg-raised px-2 py-1 font-mono text-xs text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
-              >
-                {u.email}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {addError && (
-          <p role="alert" className="rounded-lg border border-[#dc2626]/25 dark:border-[#e5484d]/30 bg-[#dc2626]/10 dark:bg-[#e5484d]/15 px-3 py-2 text-xs text-[#b91c1c] dark:text-[#f29598]">
-            {addError}
-          </p>
-        )}
-      </section>
-
       {/* Member Directory Table */}
-      <section className="soft-card rounded-2xl overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-hairline p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="soft-card rounded-3xl overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-hairline p-4 sm:p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-medium text-ink-primary">
               Danh sách thành viên ({filteredUsers.length})
@@ -227,11 +149,14 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
             <Search
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
               strokeWidth={1.5}
+              aria-hidden="true"
             />
             <input
               id="member-search"
               name="member-search"
-              type="text"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm tên, email hoặc chức vụ"
@@ -296,7 +221,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
                     className="flex-1"
                     onClick={() => setPendingRoleChange({ user, nextRole })}
                   >
-                    <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                    <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                     {user.role === 'admin' ? 'Thu hồi Admin' : 'Cấp quyền Admin'}
                   </Button>
                   <Button
@@ -306,7 +231,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
                     disabled={isSelf || isLastAdmin}
                     onClick={() => setPendingDelete(user)}
                   >
-                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                     Xóa
                   </Button>
                 </div>
@@ -337,7 +262,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
                 const isSelf = currentUser?.id === user.id;
                 const isLastAdmin = user.role === 'admin' && adminCount <= 1;
                 return (
-                  <tr key={user.id} className="hover:bg-raised/40 transition-colors">
+                  <tr key={user.id} className="hover:bg-raised/55 transition-colors">
                     <td className="py-3 pl-5 pr-3">
                       <div className="flex items-center gap-3">
                         <Avatar
@@ -377,11 +302,11 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
                       <div className="inline-flex items-center justify-end gap-2">
                         <Button
                           type="button"
-                          variant={user.role === 'admin' ? 'secondary' : 'secondary'}
+                          variant="secondary"
                           size="sm"
                           onClick={() => setPendingRoleChange({ user, nextRole })}
                         >
-                          <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                          <Shield className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                           {user.role === 'admin' ? 'Thu hồi Admin' : 'Cấp quyền Admin'}
                         </Button>
                         <Button
@@ -398,7 +323,7 @@ export function AdminManagementView({ mode = 'overview' }: { mode?: 'overview' |
                           }
                           onClick={() => setPendingDelete(user)}
                         >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                           Xóa
                         </Button>
                       </div>

@@ -11,21 +11,246 @@ import {
   Clock,
   CheckCircle2,
   AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import {
   cn,
+  isTaskCompletedAndExpired,
   sortProjects,
   stripVietnameseTones,
   toDateKey,
 } from '@/components/crowflow/utils';
 import { Button } from '@/components/ui/CrowButton';
-import { CrowFlowWordmark } from '@/components/ui/CrowFlowWordmark';
+import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useSpringIndicator } from '@/components/ui/useSpringIndicator';
 import { ProjectCard } from './ProjectCard';
 import { CalendarFilter, type DateFilterValue } from './CalendarFilter';
 import { CreateProjectModal } from './CreateProjectModal';
 import { MessagesCenter } from './MessagesCenter';
+
+interface WeekDayItem {
+  key: string;
+  weekday: string;
+  dayNum: number;
+  isToday: boolean;
+  hasDeadline: boolean;
+}
+
+function WeekDayStrip({
+  days,
+  dateFilter,
+  onSelectDay,
+}: {
+  days: WeekDayItem[];
+  dateFilter: DateFilterValue;
+  onSelectDay: (dayKey: string, isCurrentlySelected: boolean) => void;
+}) {
+  const selectedIdx =
+    dateFilter.mode === 'single' && dateFilter.start
+      ? days.findIndex((d) => d.key === dateFilter.start)
+      : -1;
+  const todayIdx = days.findIndex((d) => d.isToday);
+  const activeIdx = selectedIdx >= 0 ? selectedIdx : todayIdx;
+
+  const { containerRef, pillRef, registerItem, pulsePress } = useSpringIndicator(
+    activeIdx,
+    days.length,
+    { stiffness: 380, damping: 26, maxStretch: 0.12 }
+  );
+
+  if (days.length === 0) {
+    return (
+      <div
+        className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-2"
+        role="group"
+        aria-label="Lọc nhanh deadline trong tuần"
+      >
+        {Array.from({ length: 7 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-14 rounded-2xl bg-[var(--hero-chip-bg)]"
+            aria-hidden="true"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative z-10 grid grid-cols-7 gap-1.5 sm:gap-2 select-none"
+      role="group"
+      aria-label="Lọc nhanh deadline trong tuần"
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute top-0 left-0 z-[1] rounded-2xl bg-[var(--hero-today-bg)] shadow-sm',
+          selectedIdx >= 0 && 'ring-2 ring-white/50'
+        )}
+        style={{ opacity: 0 }}
+      />
+      {days.map((day, idx) => {
+        const isSelected = dateFilter.mode === 'single' && dateFilter.start === day.key;
+        const highlighted = activeIdx === idx;
+        return (
+          <button
+            key={day.key}
+            ref={registerItem(idx)}
+            type="button"
+            aria-pressed={isSelected}
+            aria-label={`${day.weekday}, ngày ${day.dayNum}${day.hasDeadline ? ' (có deadline)' : ''}`}
+            onClick={() => {
+              if (highlighted) pulsePress();
+              onSelectDay(day.key, isSelected);
+            }}
+            className={cn(
+              'relative flex h-14 flex-col items-center justify-center rounded-2xl px-1 transition-[color,background-color,transform] duration-200 ease-calm active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+              highlighted
+                ? 'bg-transparent text-[var(--hero-today-fg)] font-semibold'
+                : 'bg-[var(--hero-chip-bg)] hover:bg-[var(--hero-chip-hover)] text-[var(--hero-fg)]'
+            )}
+          >
+            <span className="relative z-[2] flex flex-col items-center justify-center gap-0.5">
+              <span
+                className={cn(
+                  'text-[11px] leading-none transition-opacity duration-200',
+                  highlighted ? 'opacity-75' : 'text-[var(--hero-muted)]'
+                )}
+              >
+                {day.weekday}
+              </span>
+              <span className="text-sm font-semibold leading-tight tabular-nums">
+                {day.dayNum}
+              </span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'h-1 w-1 rounded-full transition-colors duration-200',
+                  day.hasDeadline
+                    ? highlighted
+                      ? 'bg-[#4e34b8]'
+                      : 'bg-white/90'
+                    : 'bg-transparent'
+                )}
+              />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type StatTabId = 'all' | 'active' | 'completed' | 'overdue';
+
+function StatFilterGrid({
+  stats,
+  activeTab,
+  mode,
+  onSelect,
+}: {
+  stats: ReadonlyArray<{
+    id: StatTabId;
+    label: string;
+    count: number;
+    href: string;
+    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  }>;
+  activeTab: 'all' | 'active' | 'completed' | 'overdue' | 'messages';
+  mode: 'dashboard' | 'events';
+  onSelect: (id: StatTabId, href: string) => void;
+}) {
+  const [optimisticId, setOptimisticId] = useState<StatTabId | null>(null);
+
+  useEffect(() => {
+    setOptimisticId(null);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!optimisticId) return;
+    const timer = window.setTimeout(() => setOptimisticId(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [optimisticId]);
+
+  const effectiveTab: StatTabId | null =
+    optimisticId ?? (activeTab === 'messages' ? null : activeTab);
+  const activeIdx = effectiveTab ? stats.findIndex((s) => s.id === effectiveTab) : -1;
+
+  const { containerRef, pillRef, registerItem, pulsePress } = useSpringIndicator(
+    activeIdx,
+    stats.length,
+    { stiffness: 360, damping: 25, maxStretch: 0.08 }
+  );
+
+  return (
+    <div ref={containerRef} className="relative grid grid-cols-2 gap-2.5 flex-1 select-none">
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-[1] rounded-2xl border border-[var(--accent-border)] bg-accent-soft"
+        style={{ opacity: 0 }}
+      />
+      {stats.map((stat, idx) => {
+        const selected = effectiveTab === stat.id;
+        const Icon = stat.Icon;
+        return (
+          <button
+            key={stat.id}
+            ref={registerItem(idx)}
+            type="button"
+            aria-pressed={activeTab === stat.id}
+            onClick={() => {
+              if (mode === 'events') return;
+              if (stat.id === activeTab) {
+                pulsePress();
+                setOptimisticId(null);
+                return;
+              }
+              setOptimisticId(stat.id);
+              onSelect(stat.id, stat.href);
+            }}
+            className={cn(
+              'group relative flex min-h-14 items-center justify-between gap-1.5 rounded-2xl border px-3 py-2.5 text-left select-none',
+              'transition-[color,transform,border-color,background-color] duration-200 ease-calm',
+              mode === 'dashboard' &&
+                'cursor-pointer hover:border-[var(--border-strong)] hover:bg-raised/60 active:scale-[0.98]',
+              selected
+                ? 'border-transparent bg-transparent text-accent hover:border-transparent hover:bg-transparent'
+                : 'border-hairline bg-raised/40 text-ink-primary'
+            )}
+          >
+            <span className="relative z-[2] flex items-center gap-1.5 min-w-0">
+              <Icon
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0 transition-colors duration-200',
+                  selected ? 'text-accent' : 'text-ink-muted group-hover:text-ink-primary'
+                )}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span className="whitespace-nowrap text-xs font-medium">
+                {stat.label}
+              </span>
+            </span>
+            <span
+              className={cn(
+                'relative z-[2] font-mono text-xs font-medium tabular-nums shrink-0 transition-colors duration-200',
+                selected ? 'text-accent' : 'text-ink-secondary'
+              )}
+            >
+              {stat.count}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 interface ProjectsDashboardProps {
   mode?: 'dashboard' | 'events';
@@ -39,6 +264,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
     tasks: allTasks,
     currentUser,
     isAdmin,
+    purgeExpiredCompletedTasks,
   } = useAppStore();
 
   const tabParam = searchParams.get('tab');
@@ -63,20 +289,108 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
     preset: null,
   });
   const [createOpen, setCreateOpen] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(Date.now());
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [urlReady, setUrlReady] = useState(false);
 
   useEffect(() => {
     setNowMs(Date.now());
+    const tickId = window.setInterval(() => setNowMs(Date.now()), 60000);
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q');
+    const dateMode = params.get('dateMode') === 'range' ? 'range' : 'single';
+    const start = params.get('start');
+    const end = params.get('end');
+    const presetParam = params.get('preset');
+    const preset =
+      presetParam === 'today' || presetParam === 'next7' || presetParam === 'overdue'
+        ? presetParam
+        : null;
+    if (q) setQuery(q);
+    if (start || end || preset || dateMode === 'range') {
+      setDateFilter({ mode: dateMode, start: start || null, end: end || null, preset });
+    }
+    setUrlReady(true);
+    return () => window.clearInterval(tickId);
   }, []);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const trimmed = query.trim();
+    if (trimmed) params.set('q', trimmed);
+    else params.delete('q');
+
+    if (dateFilter.mode === 'range' && (dateFilter.start || dateFilter.end)) {
+      params.set('dateMode', 'range');
+    } else {
+      params.delete('dateMode');
+    }
+    if (dateFilter.start) params.set('start', dateFilter.start);
+    else params.delete('start');
+    if (dateFilter.end && dateFilter.mode === 'range') params.set('end', dateFilter.end);
+    else params.delete('end');
+    if (dateFilter.preset) params.set('preset', dateFilter.preset);
+    else params.delete('preset');
+
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }, [urlReady, query, dateFilter]);
 
   const counts = useMemo(() => {
     const activeCount = projects.filter((p) => p.status === 'in_progress').length;
     const completedCount = projects.filter((p) => p.status === 'completed').length;
-    const overdueCount = projects.filter(
-      (p) => p.status === 'in_progress' && new Date(p.deadline).getTime() < nowMs
-    ).length;
+    const overdueCount =
+      nowMs === null
+        ? 0
+        : projects.filter(
+            (p) => p.status === 'in_progress' && new Date(p.deadline).getTime() < nowMs
+          ).length;
     return { allCount: projects.length, activeCount, completedCount, overdueCount };
   }, [projects, nowMs]);
+
+  const expiredCompletedTasks = useMemo(() => {
+    if (nowMs === null) return [];
+    const visibleProjectIds = new Set(projects.map((p) => p.id));
+    return allTasks.filter(
+      (t) => visibleProjectIds.has(t.projectId) && isTaskCompletedAndExpired(t, nowMs)
+    );
+  }, [projects, allTasks, nowMs]);
+
+  const todayMeta = useMemo(() => {
+    if (nowMs === null) return null;
+    const d = new Date(nowMs);
+    const fullDateLabel = new Intl.DateTimeFormat('vi-VN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    }).format(d);
+    return { dayNum: d.getDate(), fullDateLabel };
+  }, [nowMs]);
+
+  const weekDays = useMemo(() => {
+    if (nowMs === null) return [];
+    const today = new Date(nowMs);
+    const todayKey = toDateKey(today);
+    const mondayOffset = (today.getDay() + 6) % 7;
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - mondayOffset);
+    const deadlineKeys = new Set(projects.map((p) => toDateKey(new Date(p.deadline))));
+    const labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+    return labels.map((weekday, idx) => {
+      const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+      const key = toDateKey(dt);
+      return {
+        key,
+        weekday,
+        dayNum: dt.getDate(),
+        isToday: key === todayKey,
+        hasDeadline: deadlineKeys.has(key),
+      };
+    });
+  }, [nowMs, projects]);
 
   const filteredProjects = useMemo(() => {
     const normalizedQuery = stripVietnameseTones(query.trim().toLowerCase());
@@ -85,9 +399,11 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
       mode === 'events' || activeTab === 'all'
         ? projects
         : activeTab === 'overdue'
-        ? projects.filter(
-            (p) => p.status === 'in_progress' && new Date(p.deadline).getTime() < nowMs
-          )
+        ? nowMs === null
+          ? []
+          : projects.filter(
+              (p) => p.status === 'in_progress' && new Date(p.deadline).getTime() < nowMs
+            )
         : projects.filter((p) =>
             activeTab === 'completed'
               ? p.status === 'completed'
@@ -106,6 +422,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
 
       if (dateFilter.preset === 'overdue') {
         return (
+          nowMs !== null &&
           project.status === 'in_progress' &&
           new Date(project.deadline).getTime() < nowMs
         );
@@ -135,111 +452,290 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
 
   return (
     <div className="space-y-6 animate-fade-up">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {activeTab === 'messages' ? (
         <div>
           <h1 className="text-2xl font-medium text-ink-primary">
-            {mode === 'events'
-              ? 'Sự kiện & dự án ITSC'
-              : activeTab === 'overdue'
-              ? 'Dự án quá hạn'
-              : activeTab === 'completed'
-              ? 'Dự án đã hoàn thành'
-              : activeTab === 'messages'
-              ? 'Tin nhắn & nhật ký Zalo Bot'
-              : activeTab === 'active'
-              ? 'Dự án đang thực hiện'
-              : (
-                <>
-                  Trang chủ <CrowFlowWordmark className="text-3xl leading-tight" />
-                </>
-              )}
+            Tin nhắn &amp; nhật ký Zalo Bot
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            {mode === 'events'
-              ? 'Chọn sự kiện để theo dõi task theo mã dự án'
-              : activeTab === 'overdue'
-              ? 'Các dự án đang thực hiện đã vượt quá hạn chót cần ưu tiên xử lý'
-              : activeTab === 'messages'
-              ? 'Thông báo cập nhật task và thử nghiệm cú pháp mã dự án'
-              : 'Ưu tiên theo trạng thái, deadline gần nhất và tiến độ thấp hơn'}
+            Thông báo dự án, cập nhật task và xác nhận tự động từ Zalo Bot
           </p>
         </div>
-
-        {isAdmin && activeTab !== 'messages' && (
-          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
-            Tạo dự án
-          </Button>
-        )}
-      </div>
-
-      {/* Clickable Filter Stat Buttons */}
-      {activeTab !== 'messages' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {(
-            [
-              { id: 'all', label: 'Tất cả', count: counts.allCount, href: '/', Icon: LayoutGrid },
-              { id: 'active', label: 'Đang làm', count: counts.activeCount, href: '/?tab=active', Icon: Clock },
-              { id: 'completed', label: 'Hoàn thành', count: counts.completedCount, href: '/?tab=completed', Icon: CheckCircle2 },
-              { id: 'overdue', label: 'Quá hạn', count: counts.overdueCount, href: '/?tab=overdue', Icon: AlertTriangle },
-            ] as const
-          ).map((stat) => {
-            const selected = activeTab === stat.id;
-            const targetHref = mode === 'events' ? '/events' : stat.href;
-            const Icon = stat.Icon;
-            return (
-              <button
-                key={stat.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  if (mode === 'events') return;
-                  router.push(targetHref);
-                }}
-                className={cn(
-                  'soft-card group flex min-h-[52px] items-center justify-between gap-1.5 sm:gap-3 rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 text-left select-none',
-                  'transition-[transform,border-color,background-color,box-shadow] duration-150 ease-calm',
-                  mode === 'dashboard' &&
-                    'cursor-pointer hover:-translate-y-0.5 hover:border-[var(--border-strong)] active:translate-y-0 active:scale-[0.98] active:shadow-none',
-                  selected
-                    ? 'border-[var(--accent-border)] bg-accent-soft shadow-[0_2px_0_var(--accent-border),inset_0_1px_0_var(--inner-highlight)]'
-                    : 'shadow-[0_2px_0_var(--border-strong),inset_0_1px_0_var(--inner-highlight)] hover:bg-raised/60'
-                )}
+      ) : (
+        /* Bento Hero: Left Planner Date & 7-Day Strip | Right Progress Ring & Stat Filters */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <section className="planner-hero-card relative overflow-hidden lg:col-span-8 rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+            {/* Cosmic ambient layer strictly behind text & buttons */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+              <div
+                className="hero-nebula-drift absolute -top-16 -right-10 h-52 w-52 rounded-full bg-[#c4a8ff]/34 blur-2xl"
+              />
+              <div
+                className="hero-nebula-drift absolute -bottom-14 -left-10 h-44 w-44 rounded-full bg-[#7dd3fc]/26 blur-2xl"
+                style={{ animationDelay: '-7s' }}
+              />
+              <div
+                className="hero-nebula-drift absolute top-4 left-[44%] h-36 w-52 rounded-full bg-[#e0b8ff]/18 blur-3xl"
+                style={{ animationDelay: '-11s' }}
+              />
+              <svg
+                viewBox="0 0 800 260"
+                preserveAspectRatio="xMidYMid slice"
+                className="h-full w-full opacity-95"
               >
-                <span className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                  <span
-                    className={cn(
-                      'inline-flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150',
-                      selected
-                        ? 'bg-accent border-accent text-white dark:text-[#140c24]'
-                        : 'bg-raised border-hairline text-ink-secondary group-hover:text-ink-primary'
-                    )}
-                  >
-                    <Icon className="h-4 w-4" strokeWidth={1.5} />
-                  </span>
-                  <span
-                    className={cn(
-                      'whitespace-nowrap text-xs sm:text-sm font-medium',
-                      selected ? 'text-accent' : 'text-ink-primary'
-                    )}
-                  >
-                    {stat.label}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    'inline-flex h-6 sm:h-7 min-w-6 sm:min-w-7 shrink-0 items-center justify-center rounded-md border px-1.5 sm:px-2 font-mono text-xs sm:text-sm font-medium tabular-nums transition-colors duration-150',
-                    selected
-                      ? 'bg-card border-[var(--accent-border)] text-accent'
-                      : 'bg-raised border-hairline text-ink-secondary group-hover:text-ink-primary'
-                  )}
+                <defs>
+                  <linearGradient id="hero-streak-grad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="rgba(255,255,255,0.98)" />
+                    <stop offset="35%" stopColor="rgba(196,232,255,0.75)" />
+                    <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                  </linearGradient>
+                  <radialGradient id="hero-moon-glow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="rgba(224,242,254,0.36)" />
+                    <stop offset="100%" stopColor="rgba(224,242,254,0)" />
+                  </radialGradient>
+                </defs>
+
+                {/* Orbital arcs across right & lower-left corners */}
+                <ellipse
+                  cx="690"
+                  cy="44"
+                  rx="192"
+                  ry="84"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.22)"
+                  strokeWidth="1"
+                  transform="rotate(-14 690 44)"
+                />
+                <ellipse
+                  cx="690"
+                  cy="44"
+                  rx="252"
+                  ry="120"
+                  fill="none"
+                  stroke="rgba(216,232,255,0.18)"
+                  strokeWidth="0.95"
+                  strokeDasharray="3 6"
+                  transform="rotate(-14 690 44)"
+                />
+                <ellipse
+                  cx="70"
+                  cy="218"
+                  rx="165"
+                  ry="76"
+                  fill="none"
+                  stroke="rgba(186,230,253,0.18)"
+                  strokeWidth="0.9"
+                  strokeDasharray="2 5"
+                  transform="rotate(16 70 218)"
+                />
+
+                {/* Tiny satellite moon on the left */}
+                <circle cx="106" cy="46" r="14" fill="url(#hero-moon-glow)" opacity="0.65" />
+                <circle cx="106" cy="46" r="4.5" fill="rgba(240,236,255,0.45)" />
+
+                {/* Delicate constellation lines */}
+                <path
+                  d="M366 34 L412 52 L456 28 L508 46"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.2)"
+                  strokeWidth="0.8"
+                  strokeDasharray="2 3"
+                />
+                <circle cx="366" cy="34" r="1.8" fill="rgba(255,255,255,0.8)" className="hero-star-twinkle" />
+                <circle cx="412" cy="52" r="1.5" fill="rgba(224,242,254,0.75)" className="hero-star-twinkle" style={{ animationDelay: '-1.5s' }} />
+                <circle cx="456" cy="28" r="1.8" fill="rgba(255,255,255,0.82)" className="hero-star-twinkle" style={{ animationDelay: '-0.6s' }} />
+                <circle cx="508" cy="46" r="1.6" fill="rgba(233,213,255,0.8)" className="hero-star-twinkle" style={{ animationDelay: '-2.3s' }} />
+
+                {/* Richer twinkling starfield */}
+                <circle cx="32" cy="36" r="1.5" fill="rgba(255,255,255,0.8)" className="hero-star-twinkle" />
+                <circle cx="66" cy="22" r="1.3" fill="rgba(224,242,254,0.72)" className="hero-star-twinkle" style={{ animationDelay: '-0.9s' }} />
+                <circle cx="148" cy="108" r="1.2" fill="rgba(255,255,255,0.62)" className="hero-star-twinkle" style={{ animationDelay: '-2.4s' }} />
+                <circle cx="188" cy="26" r="1.4" fill="rgba(233,213,255,0.74)" className="hero-star-twinkle" style={{ animationDelay: '-1.7s' }} />
+                <circle cx="242" cy="134" r="1.2" fill="rgba(255,255,255,0.58)" className="hero-star-twinkle" style={{ animationDelay: '-3.4s' }} />
+                <circle cx="294" cy="44" r="1.3" fill="rgba(224,242,254,0.68)" className="hero-star-twinkle" style={{ animationDelay: '-2.1s' }} />
+                <circle cx="332" cy="118" r="1.1" fill="rgba(255,255,255,0.55)" className="hero-star-twinkle" style={{ animationDelay: '-0.4s' }} />
+                <circle cx="448" cy="112" r="1.3" fill="rgba(255,255,255,0.65)" className="hero-star-twinkle" style={{ animationDelay: '-2.8s' }} />
+                <circle cx="486" cy="88" r="1.1" fill="rgba(224,242,254,0.62)" className="hero-star-twinkle" style={{ animationDelay: '-1.2s' }} />
+                <circle cx="534" cy="134" r="1.4" fill="rgba(255,255,255,0.68)" className="hero-star-twinkle" style={{ animationDelay: '-3.8s' }} />
+                <circle cx="554" cy="24" r="1.2" fill="rgba(255,255,255,0.78)" className="hero-star-twinkle" style={{ animationDelay: '-1.3s' }} />
+                <circle cx="668" cy="142" r="1.5" fill="rgba(224,242,254,0.72)" className="hero-star-twinkle" style={{ animationDelay: '-1.6s' }} />
+                <circle cx="718" cy="36" r="1.4" fill="rgba(255,255,255,0.85)" className="hero-star-twinkle" style={{ animationDelay: '-3.1s' }} />
+                <circle cx="758" cy="96" r="1.9" fill="rgba(255,255,255,0.82)" className="hero-star-twinkle" style={{ animationDelay: '-0.8s' }} />
+                <circle cx="782" cy="52" r="1.2" fill="rgba(233,213,255,0.76)" className="hero-star-twinkle" style={{ animationDelay: '-2.5s' }} />
+                <circle cx="710" cy="168" r="1.2" fill="rgba(255,255,255,0.58)" className="hero-star-twinkle" style={{ animationDelay: '-1.9s' }} />
+                <circle cx="42" cy="156" r="1.3" fill="rgba(224,242,254,0.65)" className="hero-star-twinkle" style={{ animationDelay: '-3.2s' }} />
+                <circle cx="198" cy="168" r="1.1" fill="rgba(255,255,255,0.5)" className="hero-star-twinkle" style={{ animationDelay: '-0.7s' }} />
+                <circle cx="388" cy="144" r="1.2" fill="rgba(233,213,255,0.6)" className="hero-star-twinkle" style={{ animationDelay: '-2.9s' }} />
+                <circle cx="644" cy="24" r="1.3" fill="rgba(255,255,255,0.78)" className="hero-star-twinkle" style={{ animationDelay: '-1.1s' }} />
+                <circle cx="776" cy="136" r="1.4" fill="rgba(224,242,254,0.72)" className="hero-star-twinkle" style={{ animationDelay: '-3.5s' }} />
+                <circle cx="88" cy="126" r="1" fill="rgba(255,255,255,0.55)" className="hero-star-twinkle" style={{ animationDelay: '-1.8s' }} />
+
+                {/* 8 luminous 4-point sparkles */}
+                <path
+                  d="M582 32L584 37.5L589.5 39.5L584 41.5L582 47L580 41.5L574.5 39.5L580 37.5Z"
+                  fill="rgba(255,255,255,0.95)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '3.6s', animationDelay: '-1.1s' }}
+                />
+                <path
+                  d="M736 116L737.7 120.7L742.4 122.4L737.7 124.1L736 128.8L734.3 124.1L729.6 122.4L734.3 120.7Z"
+                  fill="rgba(224,242,254,0.92)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '4.4s', animationDelay: '-2.6s' }}
+                />
+                <path
+                  d="M472 26L473.5 30L477.5 31.5L473.5 33L472 37L470.5 33L466.5 31.5L470.5 30Z"
+                  fill="rgba(255,255,255,0.88)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '4.2s', animationDelay: '-0.4s' }}
+                />
+                <path
+                  d="M668 96L669.2 99.2L672.4 100.4L669.2 101.6L668 104.8L666.8 101.6L663.6 100.4L666.8 99.2Z"
+                  fill="rgba(233,213,255,0.9)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '3.9s', animationDelay: '-1.7s' }}
+                />
+                <path
+                  d="M276 24L277.2 27.2L280.4 28.4L277.2 29.6L276 32.8L274.8 29.6L271.6 28.4L274.8 27.2Z"
+                  fill="rgba(255,255,255,0.8)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '4.8s', animationDelay: '-2.2s' }}
+                />
+                <path
+                  d="M126 124L127.1 127L130.1 128.1L127.1 129.2L126 132.2L124.9 129.2L121.9 128.1L124.9 127Z"
+                  fill="rgba(224,242,254,0.78)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '5.1s', animationDelay: '-3.3s' }}
+                />
+                <path
+                  d="M48 76L49.4 79.8L53.2 81.2L49.4 82.6L48 86.4L46.6 82.6L42.8 81.2L46.6 79.8Z"
+                  fill="rgba(255,255,255,0.78)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '4.5s', animationDelay: '-0.8s' }}
+                />
+                <path
+                  d="M524 102L525.3 105.5L528.8 106.8L525.3 108.1L524 111.6L522.7 108.1L519.2 106.8L522.7 105.5Z"
+                  fill="rgba(224,242,254,0.85)"
+                  className="hero-star-twinkle"
+                  style={{ animationDuration: '3.7s', animationDelay: '-2.9s' }}
+                />
+
+                {/* Two staggered shooting star streaks */}
+                <line
+                  x1="696"
+                  y1="18"
+                  x2="758"
+                  y2="18"
+                  stroke="url(#hero-streak-grad)"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  className="hero-shooting-star"
+                />
+                <line
+                  x1="348"
+                  y1="22"
+                  x2="398"
+                  y2="22"
+                  stroke="url(#hero-streak-grad)"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  className="hero-shooting-star"
+                  style={{ animationDuration: '12s', animationDelay: '-5.5s' }}
+                />
+              </svg>
+              <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-black/10" />
+            </div>
+
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div
+                  aria-hidden="true"
+                  className="text-5xl sm:text-6xl font-semibold leading-none tracking-tight tabular-nums shrink-0"
                 >
-                  {stat.count}
-                </span>
-              </button>
-            );
-          })}
+                  {todayMeta ? String(todayMeta.dayNum).padStart(2, '0') : '--'}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium capitalize text-[var(--hero-muted)]">
+                    {todayMeta?.fullDateLabel ?? 'Hôm nay'}
+                  </p>
+                  <h1 className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight leading-snug break-words">
+                    {mode === 'events'
+                      ? 'Sự kiện & dự án ITSC'
+                      : activeTab === 'overdue'
+                      ? 'Dự án quá hạn'
+                      : activeTab === 'completed'
+                      ? 'Dự án đã hoàn thành'
+                      : activeTab === 'active'
+                      ? 'Dự án đang thực hiện'
+                      : currentUser
+                      ? `Xin chào, ${currentUser.name}`
+                      : 'Dự án CLB ITSC'}
+                  </h1>
+                  <p className="mt-1 text-xs sm:text-sm text-[var(--hero-muted)]">
+                    {mode === 'events'
+                      ? 'Chọn sự kiện để theo dõi task theo mã dự án'
+                      : activeTab === 'overdue'
+                      ? 'Các dự án đang thực hiện đã vượt quá hạn chót cần ưu tiên xử lý'
+                      : mode === 'dashboard' && activeTab === 'all' && currentUser
+                      ? 'Dự án CLB ITSC · Ưu tiên deadline gần nhất và tiến độ thấp hơn'
+                      : 'Ưu tiên theo trạng thái, deadline gần nhất và tiến độ thấp hơn'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 7-day interactive strip (toggles single-day deadline filter) */}
+            <WeekDayStrip
+              days={weekDays}
+              dateFilter={dateFilter}
+              onSelectDay={(dayKey, isSelected) => {
+                if (isSelected) {
+                  setDateFilter({ mode: 'single', start: null, end: null, preset: null });
+                } else {
+                  setDateFilter({ mode: 'single', start: dayKey, end: null, preset: null });
+                }
+              }}
+            />
+          </section>
+
+          <section className="soft-card lg:col-span-4 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+            {/* Clickable Filter Stat Tiles */}
+            <StatFilterGrid
+              stats={[
+                { id: 'all', label: 'Tất cả', count: counts.allCount, href: '/', Icon: LayoutGrid },
+                { id: 'active', label: 'Đang làm', count: counts.activeCount, href: '/?tab=active', Icon: Clock },
+                { id: 'completed', label: 'Hoàn thành', count: counts.completedCount, href: '/?tab=completed', Icon: CheckCircle2 },
+                { id: 'overdue', label: 'Quá hạn', count: counts.overdueCount, href: '/?tab=overdue', Icon: AlertTriangle },
+              ]}
+              activeTab={activeTab}
+              mode={mode}
+              onSelect={(_id, href) => {
+                router.push(mode === 'events' ? '/events' : href);
+              }}
+            />
+
+            {expiredCompletedTasks.length > 0 && (
+              isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setPurgeOpen(true)}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-hairline bg-raised/50 px-3 py-2 text-xs text-ink-secondary transition-colors hover:border-[var(--accent-border)] hover:text-ink-primary cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Trash2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+                    <span className="truncate">
+                      Dọn {expiredCompletedTasks.length} việc xong quá hạn
+                    </span>
+                  </span>
+                  <span className="font-mono text-[11px] text-accent shrink-0">Xóa</span>
+                </button>
+              ) : (
+                <p className="text-center text-[11px] text-ink-muted">
+                  Đã ẩn {expiredCompletedTasks.length} việc xong quá hạn khỏi tiến độ hôm nay
+                </p>
+              )
+            )}
+          </section>
         </div>
       )}
 
@@ -248,16 +744,19 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
       ) : (
         <>
           {/* Search & Calendar Toolbar */}
-          <div className="relative z-30 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="soft-card relative z-30 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl p-2">
             <div className="relative flex-1">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
                 strokeWidth={1.5}
+                aria-hidden="true"
               />
               <input
                 id="project-search"
                 name="project-search"
-                type="text"
+                type="search"
+                autoComplete="off"
+                spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm tên dự án hoặc mã dự án"
@@ -274,7 +773,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   aria-label="Xóa từ khóa tìm kiếm"
                   className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
                 >
-                  <X className="h-4 w-4" strokeWidth={1.5} />
+                  <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -284,13 +783,24 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
               value={dateFilter}
               onChange={setDateFilter}
             />
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex h-11 sm:h-10 shrink-0 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white dark:text-[#0c0816] shadow-[0_4px_14px_rgba(92,70,210,0.34)] transition-[transform,opacity,box-shadow] duration-150 ease-calm hover:opacity-95 hover:shadow-[0_6px_18px_rgba(92,70,210,0.44)] active:scale-[0.97] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                Tạo dự án
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-2">
-              <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               <span>
-                Hiển thị <strong className="font-medium text-ink-primary tabular-nums">{filteredProjects.length}</strong> dự án · Ưu tiên deadline gấp & tiến độ thấp
+                Hiển thị <strong className="font-medium text-ink-primary tabular-nums">{filteredProjects.length}</strong> dự án
               </span>
             </span>
             {hasFilters && (
@@ -306,11 +816,12 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
 
           {filteredProjects.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredProjects.map((project) => (
+              {filteredProjects.map((project, idx) => (
                 <ProjectCard
                   key={project.id}
                   project={project}
                   tasks={allTasks}
+                  index={idx}
                   href={
                     mode === 'events'
                       ? `/events/${encodeURIComponent(project.code)}`
@@ -326,6 +837,8 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   ? 'Vui lòng đăng nhập để xem dự án'
                   : hasFilters
                   ? 'Không tìm thấy dự án phù hợp'
+                  : isAdmin
+                  ? 'Chưa có dự án nào'
                   : 'Chưa có dự án được phân công'
               }
               description={
@@ -333,6 +846,8 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   ? 'Đăng nhập hoặc tạo tài khoản để xem các dự án và task của bạn'
                   : hasFilters
                   ? 'Thử xóa từ khóa hoặc chọn khoảng ngày khác'
+                  : isAdmin
+                  ? 'Tạo dự án mới bằng nút ở góc trên để bắt đầu giao task cho CLB'
                   : 'Bạn sẽ thấy các dự án tại đây ngay khi được Admin phân công task'
               }
               action={
@@ -344,11 +859,6 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   <Button variant="secondary" onClick={clearAllFilters}>
                     Xóa bộ lọc
                   </Button>
-                ) : isAdmin ? (
-                  <Button variant="primary" onClick={() => setCreateOpen(true)}>
-                    <Plus className="h-4 w-4" strokeWidth={1.5} />
-                    Tạo dự án đầu tiên
-                  </Button>
                 ) : undefined
               }
             />
@@ -357,7 +867,19 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
       )}
 
       {isAdmin && (
-        <CreateProjectModal open={createOpen} onClose={() => setCreateOpen(false)} />
+        <>
+          <CreateProjectModal open={createOpen} onClose={() => setCreateOpen(false)} />
+          <ConfirmDeleteModal
+            open={purgeOpen}
+            onClose={() => setPurgeOpen(false)}
+            onConfirm={() => {
+              purgeExpiredCompletedTasks();
+            }}
+            entityLabel="task"
+            itemName={`${expiredCompletedTasks.length} nhiệm vụ đã hoàn thành quá hạn`}
+            impactSummary="Chỉ xóa các nhiệm vụ đã ở trạng thái Hoàn thành và đã vượt qua hạn deadline (kèm báo cáo liên quan)."
+          />
+        </>
       )}
     </div>
   );

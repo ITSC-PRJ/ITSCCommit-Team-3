@@ -29,24 +29,15 @@ export function CrowFlowWordmark({ className }: CrowFlowWordmarkProps) {
 
   return (
     <span
+      translate="no"
       onPointerMove={handleMove}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       className={cn('inline-flex items-baseline font-semibold tracking-tight select-none', className)}
     >
       <span className="text-ink-primary">Crow</span>
-      <span ref={flowRef} className="relative inline-block italic font-bold">
+      <span ref={flowRef} className="relative inline-block italic font-semibold">
         <span className="wordmark-flow inline-block pr-[0.2em]">Flow</span>
-        {/* Subtle idle shimmer pass (fades when cursor spotlight takes over) */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            'wordmark-flow-idle pointer-events-none select-none absolute inset-0 inline-block pr-[0.2em] transition-opacity duration-200',
-            hovered ? 'opacity-0' : 'opacity-60'
-          )}
-        >
-          Flow
-        </span>
         {/* Cursor-tracking luminous spotlight + ambient bloom */}
         <span
           aria-hidden="true"

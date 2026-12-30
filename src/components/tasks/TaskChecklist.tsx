@@ -12,9 +12,10 @@ interface TaskChecklistProps {
 }
 
 export function TaskChecklist({ items, canToggle, onToggle }: TaskChecklistProps) {
-  if (items.length === 0) return null;
+  if (!Array.isArray(items) || items.length === 0) return null;
 
   const doneCount = items.filter((i) => i.completed).length;
+  const pct = Math.round((doneCount / items.length) * 100);
 
   return (
     <div className="space-y-2">
@@ -24,11 +25,19 @@ export function TaskChecklist({ items, canToggle, onToggle }: TaskChecklistProps
           {doneCount}/{items.length} hoàn thành
         </span>
       </div>
+      <div className="h-1 w-full overflow-hidden rounded-full bg-raised border border-hairline">
+        <div
+          className="h-full w-full origin-left rounded-full progress-fill transition-transform duration-300 ease-calm"
+          style={{ transform: `scaleX(${pct / 100})` }}
+        />
+      </div>
       <ul className="space-y-2">
         {items.map((item) => (
           <li key={item.id}>
             <button
               type="button"
+              role="checkbox"
+              aria-checked={item.completed}
               disabled={!canToggle}
               onClick={() => onToggle(item.id)}
               title={
@@ -37,22 +46,22 @@ export function TaskChecklist({ items, canToggle, onToggle }: TaskChecklistProps
                   : 'Chỉ thành viên được giao hoặc Admin mới có thể tick mục này'
               }
               className={cn(
-                'flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150',
+                'flex w-full items-start gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors duration-150',
                 item.isHighlighted
                   ? 'diff-highlight-row'
                   : 'bg-raised/60 border border-transparent hover:border-hairline',
-                canToggle ? 'cursor-pointer hover:bg-raised' : 'cursor-default opacity-80'
+                canToggle ? 'cursor-pointer hover:bg-raised active:scale-[0.99]' : 'cursor-default opacity-80'
               )}
             >
               <span
                 className={cn(
-                  'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+                  'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
                   item.completed
                     ? 'bg-accent border-accent text-white dark:text-[#0b0d14]'
                     : 'border-[var(--border-strong)] bg-card'
                 )}
               >
-                {item.completed && <Check className="h-3 w-3" strokeWidth={2} />}
+                {item.completed && <Check className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
               </span>
               <span
                 className={cn(

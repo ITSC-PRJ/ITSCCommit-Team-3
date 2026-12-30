@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { AppProvider } from '@/components/crowflow/store';
@@ -22,6 +22,13 @@ export const metadata: Metadata = {
   title: 'CrowFlow — Điều phối dự án CLB ITSC',
   description:
     'Hệ thống quản lý dự án, giao task và đồng bộ dữ liệu nội bộ dành cho câu lạc bộ ITSC (Innovative Technology Student Club).',
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0c0816' },
+    { media: '(prefers-color-scheme: light)', color: '#cbc6db' },
+  ],
 };
 
 export default function RootLayout({

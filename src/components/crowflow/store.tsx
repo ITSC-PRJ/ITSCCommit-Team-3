@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type {
   BotMessage,
@@ -17,10 +17,78 @@ import type {
   ThemeMode,
   ToastItem,
   User,
+  ZaloBotEventMeta,
 } from '@/components/crowflow/types';
 import { createInitialSeed } from './mock-data';
 import { applyTaskEditWithHighlights, parseChecklistMarkdown, type TaskEditPayload } from './diff';
-import { calculateProjectProgress, generateZaloCode, uid } from './utils';
+import {
+  calculateProjectProgress,
+  formatDateVN,
+  generateProjectCode,
+  generateZaloCode,
+  isTaskCompletedAndExpired,
+  toDateKey,
+  toVietnamDeadlineISO,
+  uid,
+} from './utils';
+
+export type ZaloSimStep = null | 'reading' | 'creating';
+
+export interface ZaloProjectDraftPayload {
+  name: string;
+  code: string;
+  description: string;
+  deadline: string;
+  memberIds: string[];
+}
+
+interface ZaloProjectScenario {
+  name: string;
+  sourceChat: string;
+  daysAhead: number;
+  time: string;
+  memberUsernames: string[];
+  buildRawText: (dateVN: string) => string;
+}
+
+const ZALO_PROJECT_SCENARIOS: ZaloProjectScenario[] = [
+  {
+    name: 'Workshop AI & Next.js cho tân sinh viên',
+    sourceChat: 'Nhóm Zalo CLB ITSC',
+    daysAhead: 7,
+    time: '21:00',
+    memberUsernames: ['kien', 'hoang'],
+    buildRawText: (dateVN) =>
+      `@CrowFlow tạo dự án Workshop AI & Next.js cho tân sinh viên, hạn ${dateVN} 21:00, giao Kiên và Hoàng phụ trách nội dung & kỹ thuật.`,
+  },
+  {
+    name: 'Truyền thông ITSC Hackathon 2027',
+    sourceChat: 'Nhóm Zalo CLB ITSC',
+    daysAhead: 12,
+    time: '23:59',
+    memberUsernames: ['dung.tv', 'huy'],
+    buildRawText: (dateVN) =>
+      `@CrowFlow mở dự án Truyền thông ITSC Hackathon 2027, deadline ${dateVN} 23:59, thêm Dung và Huy lên kế hoạch bài đăng.`,
+  },
+  {
+    name: 'Thiết kế bộ nhận diện CLB mùa xuân',
+    sourceChat: 'Nhóm Zalo Ban Truyền thông',
+    daysAhead: 16,
+    time: '20:00',
+    memberUsernames: ['dung.tv', 'kien'],
+    buildRawText: (dateVN) =>
+      `@CrowFlow khởi tạo dự án Thiết kế bộ nhận diện CLB mùa xuân, hạn ${dateVN} 20:00, phân công Dung và Kiên phối hợp thực hiện.`,
+  },
+  {
+    name: 'Hệ thống điểm danh QR sự kiện CLB',
+    sourceChat: 'Nhóm Zalo Ban Kỹ thuật',
+    daysAhead: 21,
+    time: '23:59',
+    memberUsernames: ['hoang', 'kien'],
+    buildRawText: (dateVN) =>
+      `@CrowFlow tạo dự án Hệ thống điểm danh QR sự kiện CLB, deadline ${dateVN} 23:59, giao Hoàng và Kiên triển khai.`,
+  },
+];
 
 const STORAGE_KEY = 'crowflow_itsc_state_v3';
 
@@ -94,6 +162,7 @@ interface AppContextValue {
   }) => { ok: boolean; task?: Task };
   updateTaskWithDiff: (taskId: string, updates: TaskEditPayload) => void;
   deleteTask: (taskId: string) => void;
+  purgeExpiredCompletedTasks: () => number;
   clearTaskHighlight: (taskId: string) => void;
   toggleChecklistItem: (taskId: string, itemId: string) => void;
   updateTaskStatus: (taskId: string, status: TaskStatus) => { ok: boolean; error?: string };
@@ -106,7 +175,6 @@ interface AppContextValue {
     message: string;
   }) => { ok: boolean; error?: string };
   updateReportStatus: (reportId: string, status: ReportStatus) => void;
-  addMemberByEmail: (email: string) => { ok: boolean; error?: string; user?: User };
   removeMember: (userId: string) => { ok: boolean; error?: string };
   updateUserRole: (userId: string, role: SystemRole) => { ok: boolean; error?: string };
   updateUserPosition: (userId: string, position: ClubPosition) => void;
@@ -122,6 +190,17 @@ interface AppContextValue {
   toggleZaloLink: () => void;
   syncGoogleSheets: () => void;
   sendBotMessage: (content: string) => void;
+  zaloSimStep: ZaloSimStep;
+  simulateZaloIncomingProject: () => void;
+  updateZaloProjectDraft: (
+    messageId: string,
+    payload: ZaloProjectDraftPayload
+  ) => { ok: boolean; error?: string };
+  confirmZaloProject: (
+    messageId: string,
+    overrides?: ZaloProjectDraftPayload
+  ) => { ok: boolean; error?: string; project?: Project };
+  rejectZaloProject: (messageId: string) => void;
   markAllMessagesRead: () => void;
   resetDemoData: () => void;
 }
@@ -143,6 +222,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<PersistedState>(EMPTY_SSR_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [zaloSimStep, setZaloSimStep] = useState<ZaloSimStep>(null);
+  const stateRef = useRef<PersistedState>(state);
+  stateRef.current = state;
+  const zaloScenarioIdxRef = useRef(0);
+  const zaloTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = zaloTimersRef.current;
+    return () => {
+      for (const timerId of timers) {
+        window.clearTimeout(timerId);
+      }
+      timers.length = 0;
+    };
+  }, []);
 
   // Hydrate strictly on the client to prevent SSR hydration mismatch
   useEffect(() => {
@@ -168,6 +262,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? parsed.tasks.map((t) => ({
                 ...t,
                 status: legacyStatusMap[t.status as string] ?? t.status,
+                checklist: Array.isArray(t.checklist) ? t.checklist : [],
+                assigneeIds: Array.isArray(t.assigneeIds) ? t.assigneeIds : [],
               }))
             : [];
           setState({
@@ -230,10 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const isAdmin = currentUser?.role === 'admin';
 
-  const clubMembers = useMemo(
-    () => state.users.filter((u) => u.inClub !== false),
-    [state.users]
-  );
+  const clubMembers = state.users;
 
   const canManageProject = useCallback(
     () => Boolean(currentUser && currentUser.role === 'admin'),
@@ -437,7 +530,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         zaloCode: generateZaloCode(cleanName),
         zaloLinked: false,
         joinedAt: new Date().toISOString(),
-        inClub: false,
       };
       setState((prev) => ({
         ...prev,
@@ -712,6 +804,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [state.tasks, state.projects, currentUser, addToast]
   );
 
+  const purgeExpiredCompletedTasks = useCallback(() => {
+    if (!currentUser || currentUser.role !== 'admin') return 0;
+    const latest = stateRef.current;
+    const nowMs = Date.now();
+    const expiredTasks = latest.tasks.filter((t) => isTaskCompletedAndExpired(t, nowMs));
+    if (expiredTasks.length === 0) return 0;
+
+    const expiredIds = new Set(expiredTasks.map((t) => t.id));
+    const logMessage: BotMessage = {
+      id: uid('msg'),
+      senderName: currentUser.name,
+      senderRoleLabel: 'Hệ thống',
+      content: `Đã dọn ${expiredTasks.length} nhiệm vụ đã hoàn thành và qua hạn deadline.`,
+      type: 'system',
+      createdAt: new Date(nowMs).toISOString(),
+      unread: true,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.filter((t) => !expiredIds.has(t.id)),
+      reports: prev.reports.filter((r) => !expiredIds.has(r.taskId)),
+      messages: [logMessage, ...prev.messages],
+    }));
+
+    addToast({
+      title: `Đã dọn ${expiredTasks.length} nhiệm vụ xong quá hạn`,
+      description: 'Tiến độ tổng quan và danh sách task đã được làm gọn.',
+      variant: 'success',
+    });
+
+    return expiredTasks.length;
+  }, [currentUser, addToast]);
+
   const toggleChecklistItem = useCallback((taskId: string, itemId: string) => {
     setState((prev) => ({
       ...prev,
@@ -939,48 +1065,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, state.reports, state.tasks, addToast]
   );
 
-  const addMemberByEmail = useCallback(
-    (rawEmail: string) => {
-      const email = rawEmail.trim().toLowerCase();
-      if (!email || !email.includes('@')) {
-        return { ok: false, error: 'Định dạng email không hợp lệ' };
-      }
-      const existing = state.users.find((u) => u.email.toLowerCase() === email);
-      if (!existing) {
-        return {
-          ok: false,
-          error:
-            'Chưa tìm thấy tài khoản đã đăng ký với email này. Thành viên cần đăng ký tài khoản trước',
-        };
-      }
-      if (existing.inClub !== false) {
-        return { ok: false, error: 'Thành viên này đã có trong danh sách quản lý CLB' };
-      }
-      const updatedUser: User = { ...existing, inClub: true };
-      const logMessage: BotMessage = {
-        id: uid('msg'),
-        senderName: currentUser?.name ?? 'Admin',
-        senderRoleLabel: 'Hệ thống',
-        content: `Đã thêm thành viên ${existing.name} (${existing.position}) vào danh sách CLB.`,
-        type: 'system',
-        createdAt: new Date().toISOString(),
-        unread: true,
-      };
-      setState((prev) => ({
-        ...prev,
-        users: prev.users.map((u) => (u.id === existing.id ? updatedUser : u)),
-        messages: [logMessage, ...prev.messages],
-      }));
-      addToast({
-        title: 'Đã thêm thành viên vào CLB',
-        description: `${existing.name} · ${existing.position}`,
-        variant: 'success',
-      });
-      return { ok: true, user: updatedUser };
-    },
-    [state.users, currentUser, addToast]
-  );
-
   const removeMember = useCallback(
     (userId: string) => {
       const target = state.users.find((u) => u.id === userId);
@@ -988,7 +1072,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (currentUser && target.id === currentUser.id) {
         return { ok: false, error: 'Không thể tự xóa tài khoản Admin đang đăng nhập' };
       }
-      const activeAdmins = state.users.filter((u) => u.inClub !== false && u.role === 'admin');
+      const activeAdmins = state.users.filter((u) => u.role === 'admin');
       if (target.role === 'admin' && activeAdmins.length <= 1) {
         return { ok: false, error: 'Cần giữ lại ít nhất một Admin trong CLB' };
       }
@@ -1003,8 +1087,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setState((prev) => ({
         ...prev,
-        users: prev.users.map((u) =>
-          u.id === userId ? { ...u, inClub: false, role: 'member' } : u
+        users: prev.users.filter((u) => u.id !== userId),
+        projects: prev.projects.map((p) =>
+          p.memberIds?.includes(userId)
+            ? { ...p, memberIds: p.memberIds.filter((id) => id !== userId) }
+            : p
         ),
         tasks: prev.tasks.map((t) =>
           t.assigneeIds.includes(userId)
@@ -1214,6 +1301,321 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [state.projects, state.tasks, state.users, currentUser]
   );
 
+  const simulateZaloIncomingProject = useCallback(() => {
+    if (!currentUser || currentUser.role !== 'admin' || zaloSimStep !== null) return;
+    const scenario =
+      ZALO_PROJECT_SCENARIOS[zaloScenarioIdxRef.current % ZALO_PROJECT_SCENARIOS.length];
+    zaloScenarioIdxRef.current += 1;
+
+    setZaloSimStep('reading');
+    addToast({
+      title: 'Zalo Bot đang đọc tin nhắn từ Zalo',
+      description: `${scenario.sourceChat} · Đang trích xuất thông tin dự án…`,
+      variant: 'info',
+    });
+
+    const creatingTimer = window.setTimeout(() => {
+      setZaloSimStep('creating');
+    }, 650);
+
+    const doneTimer = window.setTimeout(() => {
+      const latest = stateRef.current;
+      const nowISO = new Date().toISOString();
+      const deadlineDate = toDateKey(new Date(Date.now() + scenario.daysAhead * 86400000));
+      const deadlineISO = toVietnamDeadlineISO(deadlineDate, scenario.time);
+      const dateVN = formatDateVN(deadlineISO);
+      const existingCodes = [
+        ...latest.projects.map((p) => p.code),
+        ...latest.messages
+          .filter((m) => m.zaloEvent?.confirmationStatus === 'pending')
+          .map((m) => m.zaloEvent?.projectCode ?? m.projectCode ?? '')
+          .filter(Boolean),
+      ];
+      const code = generateProjectCode(scenario.name, existingCodes);
+
+      const eligibleUsers = latest.users;
+      const matchedMembers = eligibleUsers
+        .filter((u) => scenario.memberUsernames.includes(u.username.toLowerCase()))
+        .map((u) => u.id);
+      const memberIds =
+        matchedMembers.length > 0
+          ? matchedMembers
+          : eligibleUsers.slice(0, 2).map((u) => u.id);
+
+      const description = `Khởi tạo tự động từ ${scenario.sourceChat} qua Zalo Bot CrowFlow.`;
+      const zaloSenderName = `${currentUser.name} (${currentUser.position})`;
+      const zaloEvent: ZaloBotEventMeta = {
+        sourceChat: scenario.sourceChat,
+        zaloSenderName,
+        rawZaloText: scenario.buildRawText(dateVN),
+        projectCode: code,
+        projectName: scenario.name,
+        projectDescription: description,
+        projectDeadline: deadlineISO,
+        memberIds,
+        memberCount: memberIds.length,
+        confirmationStatus: 'pending',
+      };
+
+      const confirmMsg: BotMessage = {
+        id: uid('msg'),
+        projectCode: code,
+        senderName: 'Zalo Bot CrowFlow',
+        senderRoleLabel: 'Zalo Bot',
+        content: `Đã đọc tin nhắn từ ${scenario.sourceChat}, tạo bản nháp dự án ${code} — "${scenario.name}". Chờ Admin xác nhận để đưa vào danh sách dự án.`,
+        type: 'zalo_command',
+        createdAt: nowISO,
+        unread: true,
+        zaloEvent,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        messages: [confirmMsg, ...prev.messages],
+      }));
+      setZaloSimStep(null);
+      addToast({
+        title: 'Zalo Bot đã tạo bản nháp dự án',
+        description: `${code} · Chờ Admin xác nhận để hiển thị`,
+        variant: 'success',
+      });
+      zaloTimersRef.current = [];
+    }, 1250);
+
+    zaloTimersRef.current.push(creatingTimer, doneTimer);
+  }, [currentUser, zaloSimStep, addToast]);
+
+  const updateZaloProjectDraft = useCallback(
+    (messageId: string, payload: ZaloProjectDraftPayload) => {
+      if (!currentUser || currentUser.role !== 'admin') {
+        return { ok: false, error: 'Chỉ Admin mới có quyền chỉnh sửa bản nháp dự án.' };
+      }
+      const latest = stateRef.current;
+      const target = latest.messages.find((m) => m.id === messageId);
+      if (!target?.zaloEvent || target.zaloEvent.confirmationStatus !== 'pending') {
+        return { ok: false, error: 'Bản nháp này không còn ở trạng thái chờ xác nhận.' };
+      }
+
+      const cleanName = payload.name.trim();
+      if (!cleanName) {
+        return { ok: false, error: 'Vui lòng nhập tên dự án.' };
+      }
+      const cleanCode = payload.code.trim().toUpperCase();
+      if (!cleanCode) {
+        return { ok: false, error: 'Vui lòng nhập mã dự án.' };
+      }
+      if (!payload.deadline || Number.isNaN(new Date(payload.deadline).getTime())) {
+        return { ok: false, error: 'Deadline không hợp lệ.' };
+      }
+
+      const codeTakenInProjects = latest.projects.some(
+        (p) => p.code.toUpperCase() === cleanCode
+      );
+      const codeTakenInDrafts = latest.messages.some(
+        (m) =>
+          m.id !== messageId &&
+          m.zaloEvent?.confirmationStatus === 'pending' &&
+          (m.zaloEvent.projectCode ?? m.projectCode ?? '').toUpperCase() === cleanCode
+      );
+      if (codeTakenInProjects || codeTakenInDrafts) {
+        return { ok: false, error: 'Mã dự án này đã tồn tại.' };
+      }
+
+      const validUserIds = new Set(latest.users.map((u) => u.id));
+      const uniqueMembers = Array.from(new Set(payload.memberIds)).filter((id) =>
+        validUserIds.has(id)
+      );
+      const cleanDesc = payload.description.trim();
+      const nowISO = new Date().toISOString();
+      const editedBy = currentUser.name;
+      const sourceChat = target.zaloEvent.sourceChat;
+
+      setState((prev) => ({
+        ...prev,
+        messages: prev.messages.map((m) =>
+          m.id === messageId && m.zaloEvent
+            ? {
+                ...m,
+                projectCode: cleanCode,
+                content: `Đã đọc tin nhắn từ ${sourceChat}, tạo bản nháp dự án ${cleanCode} — "${cleanName}". Chờ Admin xác nhận để đưa vào danh sách dự án.`,
+                zaloEvent: {
+                  ...m.zaloEvent,
+                  projectCode: cleanCode,
+                  projectName: cleanName,
+                  projectDescription: cleanDesc,
+                  projectDeadline: payload.deadline,
+                  memberIds: uniqueMembers,
+                  memberCount: uniqueMembers.length,
+                  editedAt: nowISO,
+                  editedBy,
+                },
+              }
+            : m
+        ),
+      }));
+      addToast({
+        title: 'Đã lưu chỉnh sửa bản nháp',
+        description: `${cleanCode} · ${cleanName}`,
+        variant: 'success',
+      });
+      return { ok: true };
+    },
+    [currentUser, addToast]
+  );
+
+  const confirmZaloProject = useCallback(
+    (messageId: string, overrides?: ZaloProjectDraftPayload) => {
+      if (!currentUser || currentUser.role !== 'admin') {
+        return { ok: false, error: 'Chỉ Admin mới có quyền xác nhận dự án.' };
+      }
+      const latest = stateRef.current;
+      const target = latest.messages.find((m) => m.id === messageId);
+      if (!target?.zaloEvent || target.zaloEvent.confirmationStatus !== 'pending') {
+        return { ok: false, error: 'Bản nháp này không còn ở trạng thái chờ xác nhận.' };
+      }
+
+      const ev = target.zaloEvent;
+      const finalName = (overrides ? overrides.name : ev.projectName).trim();
+      const rawCode = (
+        overrides ? overrides.code : ev.projectCode ?? target.projectCode ?? ''
+      )
+        .trim()
+        .toUpperCase();
+      const finalDesc = (
+        overrides ? overrides.description : ev.projectDescription ?? ''
+      ).trim();
+      const finalDeadline = overrides ? overrides.deadline : ev.projectDeadline;
+      const rawMemberIds = overrides ? overrides.memberIds : ev.memberIds ?? [];
+
+      if (!finalName) {
+        return { ok: false, error: 'Vui lòng nhập tên dự án.' };
+      }
+      if (!rawCode) {
+        return { ok: false, error: 'Vui lòng nhập mã dự án.' };
+      }
+      if (!finalDeadline || Number.isNaN(new Date(finalDeadline).getTime())) {
+        return { ok: false, error: 'Deadline không hợp lệ.' };
+      }
+
+      const codeTakenInProjects = latest.projects.some(
+        (p) => p.code.toUpperCase() === rawCode
+      );
+      if (overrides && codeTakenInProjects) {
+        return {
+          ok: false,
+          error: 'Mã dự án này đã tồn tại trong danh sách dự án.',
+        };
+      }
+      const resolvedCode = codeTakenInProjects
+        ? generateProjectCode(
+            finalName,
+            latest.projects.map((p) => p.code)
+          )
+        : rawCode;
+
+      const validUserIds = new Set(latest.users.map((u) => u.id));
+      const uniqueMembers = Array.from(new Set(rawMemberIds)).filter((id) =>
+        validUserIds.has(id)
+      );
+      const nowISO = new Date().toISOString();
+      const confirmedBy = currentUser.name;
+
+      const newProject: Project = {
+        id: uid('proj'),
+        code: resolvedCode,
+        name: finalName,
+        description:
+          finalDesc || `Khởi tạo tự động từ ${ev.sourceChat} qua Zalo Bot CrowFlow.`,
+        memberIds: uniqueMembers,
+        deadline: finalDeadline,
+        status: 'in_progress',
+        keywords: ['zalo-bot'],
+        createdAt: nowISO,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        projects: [newProject, ...prev.projects],
+        messages: prev.messages.map((m) =>
+          m.id === messageId && m.zaloEvent
+            ? {
+                ...m,
+                projectCode: resolvedCode,
+                unread: false,
+                content: `Đã đọc tin nhắn từ ${ev.sourceChat} và tạo dự án ${resolvedCode} — "${finalName}" sau khi Admin xác nhận.`,
+                zaloEvent: {
+                  ...m.zaloEvent,
+                  projectId: newProject.id,
+                  projectCode: resolvedCode,
+                  projectName: finalName,
+                  projectDescription: newProject.description,
+                  projectDeadline: finalDeadline,
+                  memberIds: uniqueMembers,
+                  memberCount: uniqueMembers.length,
+                  confirmationStatus: 'confirmed',
+                  confirmedAt: nowISO,
+                  confirmedBy,
+                  ...(overrides ? { editedAt: nowISO, editedBy: confirmedBy } : {}),
+                },
+              }
+            : m
+        ),
+      }));
+      addToast({
+        title: 'Đã xác nhận & tạo dự án',
+        description: `${resolvedCode} · Đã thêm vào danh sách dự án`,
+        variant: 'success',
+      });
+      return { ok: true, project: newProject };
+    },
+    [currentUser, addToast]
+  );
+
+  const rejectZaloProject = useCallback(
+    (messageId: string) => {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const latest = stateRef.current;
+      const target = latest.messages.find((m) => m.id === messageId);
+      if (!target?.zaloEvent || target.zaloEvent.confirmationStatus !== 'pending') return;
+
+      const legacyProjectId = target.zaloEvent.projectId;
+      const nowISO = new Date().toISOString();
+      const confirmedBy = currentUser.name;
+      setState((prev) => ({
+        ...prev,
+        projects: legacyProjectId
+          ? prev.projects.filter((p) => p.id !== legacyProjectId)
+          : prev.projects,
+        tasks: legacyProjectId
+          ? prev.tasks.filter((t) => t.projectId !== legacyProjectId)
+          : prev.tasks,
+        reports: legacyProjectId
+          ? prev.reports.filter((r) => r.projectId !== legacyProjectId)
+          : prev.reports,
+        messages: prev.messages.map((m) =>
+          m.id === messageId && m.zaloEvent
+            ? {
+                ...m,
+                unread: false,
+                zaloEvent: {
+                  ...m.zaloEvent,
+                  confirmationStatus: 'rejected',
+                  confirmedAt: nowISO,
+                  confirmedBy,
+                },
+              }
+            : m
+        ),
+      }));
+      addToast({
+        title: 'Đã hủy bản nháp dự án từ Zalo Bot',
+        description: `${target.projectCode ?? target.zaloEvent.projectName} · Đã gửi thông báo hủy về ${target.zaloEvent.sourceChat}`,
+        variant: 'info',
+      });
+    },
+    [currentUser, addToast]
+  );
+
   const markAllMessagesRead = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -1265,12 +1667,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     createTask,
     updateTaskWithDiff,
     deleteTask,
+    purgeExpiredCompletedTasks,
     clearTaskHighlight,
     toggleChecklistItem,
     updateTaskStatus,
     submitReport,
     updateReportStatus,
-    addMemberByEmail,
     removeMember,
     updateUserRole,
     updateUserPosition,
@@ -1280,6 +1682,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     toggleZaloLink,
     syncGoogleSheets,
     sendBotMessage,
+    zaloSimStep,
+    simulateZaloIncomingProject,
+    updateZaloProjectDraft,
+    confirmZaloProject,
+    rejectZaloProject,
     markAllMessagesRead,
     resetDemoData,
   };

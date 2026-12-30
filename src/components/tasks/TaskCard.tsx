@@ -25,9 +25,10 @@ interface TaskCardProps {
   task: Task;
   project: Project;
   onEdit: (task: Task) => void;
+  index?: number;
 }
 
-export function TaskCard({ task, project, onEdit }: TaskCardProps) {
+export function TaskCard({ task, project, onEdit, index = 0 }: TaskCardProps) {
   const {
     users,
     reports,
@@ -57,8 +58,9 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
 
   return (
     <article
+      style={{ '--stagger': Math.min(index, 5) } as React.CSSProperties}
       className={cn(
-        'soft-card rounded-2xl p-4 sm:p-5 space-y-4 transition-colors duration-200',
+        'soft-card animate-stagger rounded-[22px] p-4 sm:p-5 space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)]',
         task.hasUnreadChanges && 'border-[#16a34a]/40 dark:border-[#4cc38a]/40'
       )}
     >
@@ -68,7 +70,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
             <TaskStatusBadge status={task.status} />
             {task.hasUnreadChanges && <UpdatedBadge />}
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
-              <CalendarClock className="h-4 w-4" strokeWidth={1.5} />
+              <CalendarClock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               {formatDateTimeVN(task.deadline)}
             </span>
           </div>
@@ -95,7 +97,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
               className="h-9 sm:h-8"
               onClick={() => updateTaskStatus(task.id, 'Đang làm')}
             >
-              <Play className="h-4 w-4" strokeWidth={1.5} />
+              <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               Bắt đầu làm
             </Button>
           )}
@@ -107,7 +109,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
                 className="h-9 sm:h-8"
                 onClick={() => updateTaskStatus(task.id, 'Hoàn thành')}
               >
-                <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 Duyệt hoàn thành
               </Button>
               <Button
@@ -116,7 +118,7 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
                 className="h-9 sm:h-8"
                 onClick={() => updateTaskStatus(task.id, 'Đang làm')}
               >
-                <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+                <RotateCcw className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
                 Trả lại
               </Button>
             </>
@@ -129,13 +131,13 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
               onClick={() => clearTaskHighlight(task.id)}
               title="Tắt nền xanh lá sau khi đã nắm thông tin"
             >
-              <Eraser className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+              <Eraser className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
               Xóa highlight
             </Button>
           )}
           {canManage && (
             <Button variant="secondary" size="sm" className="h-9 sm:h-8" onClick={() => onEdit(task)}>
-              <Edit3 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
+              <Edit3 className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
               Chỉnh sửa
             </Button>
           )}
@@ -146,16 +148,20 @@ export function TaskCard({ task, project, onEdit }: TaskCardProps) {
               className="h-9 sm:h-8"
               onClick={() => setDeleteOpen(true)}
             >
-              <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+              <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               Xóa
             </Button>
           )}
           <Link
             href={`/tasks/${task.id}`}
-            className="inline-flex h-10 sm:h-8 items-center gap-1 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
+            className="group/detail inline-flex h-10 sm:h-8 items-center gap-1 rounded-full border border-hairline bg-raised px-3.5 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors"
           >
             Chi tiết
-            <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
+            <ArrowUpRight
+              className="h-4 w-4 transition-transform duration-150 ease-calm group-hover/detail:translate-x-0.5 group-hover/detail:-translate-y-0.5"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           </Link>
         </div>
       </div>

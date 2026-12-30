@@ -88,7 +88,7 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
     tasks: [],
     reports: [],
     messages: [],
-    currentUserId: 'u-admin-1',
+    currentUserId: null,
     theme: 'dark',
     lastSheetsSyncAt: '',
   };

@@ -42,7 +42,7 @@ export function TaskFormFields({
   const initialDateParts = initialTask
     ? toLocalDateInput(initialTask.deadline)
     : {
-        date: toDateKey(new Date(Date.now() + 2 * 86400000)),
+        date: '',
         time: '20:00',
       };
 
@@ -63,6 +63,41 @@ export function TaskFormFields({
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (!initialTask && !date) {
+      setDate(toDateKey(new Date(Date.now() + 2 * 86400000)));
+    }
+  }, [initialTask, date]);
+
+  useEffect(() => {
+    if (fixedProjectId || initialTask) return;
+    setProjectId((prev) =>
+      prev && manageableProjects.some((p) => p.id === prev)
+        ? prev
+        : manageableProjects[0]?.id ?? ''
+    );
+  }, [fixedProjectId, initialTask, manageableProjects]);
+
+  const initialChecklistMd = initialTask
+    ? serializeChecklistMarkdown(initialTask.checklist)
+    : '- [ ] \n- [ ] ';
+  const isDirty = initialTask
+    ? title !== initialTask.title ||
+      description !== initialTask.description ||
+      checklistMd !== initialChecklistMd ||
+      assigneeIds.join(',') !== initialTask.assigneeIds.join(',')
+    : Boolean(title.trim() || description.trim() || checklistMd !== '- [ ] \n- [ ] ' || assigneeIds.length > 0);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  useEffect(() => {
     if (initialTask) {
       const parts = toLocalDateInput(initialTask.deadline);
       setProjectId(initialTask.projectId);
@@ -75,17 +110,54 @@ export function TaskFormFields({
     }
   }, [initialTask]);
 
+  const activeProjectId = fixedProjectId ?? projectId;
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId),
+    [projects, activeProjectId]
+  );
+
+  // Task assignees are scoped strictly to the project's members (plus existing assignees when editing)
+  const projectMembers = useMemo(() => {
+    const allowedIds = new Set(activeProject?.memberIds ?? []);
+    if (mode === 'edit' && initialTask) {
+      initialTask.assigneeIds.forEach((id) => allowedIds.add(id));
+    }
+    return users.filter((u) => allowedIds.has(u.id));
+  }, [users, activeProject, mode, initialTask]);
+
+  useEffect(() => {
+    if (mode !== 'create') return;
+    const allowedIds = new Set(activeProject?.memberIds ?? []);
+    setAssigneeIds((prev) => {
+      const next = prev.filter((id) => allowedIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [mode, activeProject]);
+
   const filteredUsers = useMemo(() => {
     const q = memberQuery.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
+    if (!q) return projectMembers;
+    return projectMembers.filter(
       (u) =>
         u.name.toLowerCase().includes(q) ||
         u.username.toLowerCase().includes(q) ||
         u.position.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q)
     );
-  }, [users, memberQuery]);
+  }, [projectMembers, memberQuery]);
+
+  const allFilteredSelected =
+    filteredUsers.length > 0 && filteredUsers.every((u) => assigneeIds.includes(u.id));
+
+  const toggleSelectAllAssignees = () => {
+    if (filteredUsers.length === 0) return;
+    if (allFilteredSelected) {
+      const removeSet = new Set(filteredUsers.map((u) => u.id));
+      setAssigneeIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    } else {
+      setAssigneeIds((prev) => Array.from(new Set([...prev, ...filteredUsers.map((u) => u.id)])));
+    }
+  };
 
   const previewLines = useMemo(() => {
     return checklistMd
@@ -165,6 +237,7 @@ export function TaskFormFields({
           </label>
           <select
             id="task-project"
+            name="projectId"
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
@@ -184,7 +257,9 @@ export function TaskFormFields({
         </label>
         <input
           id="task-title"
+          name="title"
           type="text"
+          autoComplete="off"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Thiết kế poster đếm ngược 3 ngày"
@@ -213,6 +288,8 @@ export function TaskFormFields({
         </div>
         <textarea
           id="task-desc"
+          name="description"
+          autoComplete="off"
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -224,20 +301,23 @@ export function TaskFormFields({
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <label htmlFor="task-checklist" className="inline-flex items-center gap-2 text-xs font-medium text-ink-secondary">
-            <ListChecks className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
-            Đầu việc (GitHub Issue checklist)
+            <ListChecks className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+            Đầu việc
           </label>
           <button
             type="button"
             onClick={appendChecklistLine}
             className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
-            <Plus className="h-4 w-4" strokeWidth={1.5} />
+            <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             Thêm dòng
           </button>
         </div>
         <textarea
           id="task-checklist"
+          name="checklist"
+          autoComplete="off"
+          spellCheck={false}
           rows={4}
           value={checklistMd}
           onChange={(e) => setChecklistMd(e.target.value)}
@@ -252,35 +332,53 @@ export function TaskFormFields({
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="task-member-search" className="text-xs font-medium text-ink-secondary">
             Thành viên tham gia
           </label>
-          <span className="font-mono text-xs text-ink-muted tabular-nums">
-            Đã chọn {assigneeIds.length}
-          </span>
+          <div className="flex items-center gap-3">
+            {filteredUsers.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleSelectAllAssignees}
+                className="text-xs font-medium text-accent hover:underline cursor-pointer"
+              >
+                {allFilteredSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+              </button>
+            )}
+            <span className="font-mono text-xs text-ink-muted tabular-nums">
+              Đã chọn {assigneeIds.length}
+            </span>
+          </div>
         </div>
-        <div className="relative mb-2">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
-            strokeWidth={1.5}
-          />
-          <input
-            id="task-member-search"
-            type="text"
-            value={memberQuery}
-            onChange={(e) => setMemberQuery(e.target.value)}
-            placeholder="Tìm thành viên theo tên, username hoặc ban"
-            className="input-field h-10 sm:h-9 w-full rounded-lg pl-9 pr-3 text-sm"
-          />
-        </div>
-        <div className="max-h-44 overflow-y-auto rounded-xl border border-hairline bg-raised/50 p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
+        {projectMembers.length > 0 && (
+          <div className="relative mb-2">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-muted"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <input
+              id="task-member-search"
+              name="memberSearch"
+              type="search"
+              autoComplete="off"
+              spellCheck={false}
+              value={memberQuery}
+              onChange={(e) => setMemberQuery(e.target.value)}
+              placeholder="Tìm thành viên theo tên, username hoặc ban"
+              className="input-field h-10 sm:h-9 w-full rounded-lg pl-9 pr-3 text-sm"
+            />
+          </div>
+        )}
+        <div className="max-h-44 overflow-y-auto overscroll-contain rounded-xl border border-hairline bg-raised/50 p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
           {filteredUsers.map((user) => {
             const selected = assigneeIds.includes(user.id);
             return (
               <button
                 key={user.id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() => toggleAssignee(user.id)}
                 className={cn(
                   'flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors border',
@@ -306,11 +404,21 @@ export function TaskFormFields({
                       : 'border-[var(--border-strong)]'
                   )}
                 >
-                  {selected && <Check className="h-3 w-3" strokeWidth={2} />}
+                  {selected && <Check className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
                 </span>
               </button>
             );
           })}
+          {projectMembers.length === 0 && (
+            <p className="sm:col-span-2 px-3 py-4 text-center text-xs text-ink-muted">
+              Dự án này chưa có thành viên tham gia. Hãy chọn thành viên khi tạo dự án.
+            </p>
+          )}
+          {projectMembers.length > 0 && filteredUsers.length === 0 && (
+            <p className="sm:col-span-2 px-3 py-4 text-center text-xs text-ink-muted">
+              Không tìm thấy thành viên phù hợp
+            </p>
+          )}
         </div>
       </div>
 
@@ -357,7 +465,7 @@ export function TaskFormModal({
       description={
         mode === 'edit'
           ? 'Nội dung chữ hoặc đầu việc mới thêm sẽ được tô xanh lá dịu'
-          : 'Nhập yêu cầu, checklist kiểu GitHub Issue và chọn thành viên'
+          : undefined
       }
       size="lg"
     >

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   User as UserIcon,
   Lock,
@@ -8,11 +8,17 @@ import {
   EyeOff,
   Pipette,
   Check,
+  Sparkles,
 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import { CLUB_POSITIONS } from '@/components/crowflow/types';
 import { Avatar, RoleBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/CrowButton';
+import {
+  CROW_BUDDY_EVENT,
+  readCrowBuddyEnabled,
+  writeCrowBuddyEnabled,
+} from '@/components/ui/CrowPet';
 import { cn } from '@/components/crowflow/utils';
 
 const AVATAR_PRESETS = [
@@ -73,6 +79,7 @@ export default function SettingsPage() {
     currentUser,
     updateProfile,
     changePassword,
+    addToast,
   } = useAppStore();
 
   const [name, setName] = useState(currentUser?.name ?? '');
@@ -89,6 +96,37 @@ export default function SettingsPage() {
   const [confirmPwd, setConfirmPwd] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [pwdError, setPwdError] = useState('');
+  const [crowBuddyEnabled, setCrowBuddyEnabled] = useState(true);
+
+  useEffect(() => {
+    setCrowBuddyEnabled(readCrowBuddyEnabled());
+    const sync = () => setCrowBuddyEnabled(readCrowBuddyEnabled());
+    window.addEventListener(CROW_BUDDY_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(CROW_BUDDY_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const handleToggleCrowBuddy = () => {
+    const next = !crowBuddyEnabled;
+    setCrowBuddyEnabled(next);
+    writeCrowBuddyEnabled(next);
+    addToast({
+      title: next ? 'Đã bật CrowBuddy' : 'Đã tắt CrowBuddy',
+      description: next
+        ? 'Linh vật quạ nhỏ đã xuất hiện ở góc màn hình'
+        : 'Bạn có thể bật lại bất kỳ lúc nào trong Cài đặt',
+      variant: 'info',
+    });
+  };
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const currentPwdRef = useRef<HTMLInputElement>(null);
+  const newPwdRef = useRef<HTMLInputElement>(null);
+  const confirmPwdRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -116,10 +154,12 @@ export default function SettingsPage() {
     setProfileError('');
     if (!name.trim()) {
       setProfileError('Vui lòng nhập họ tên');
+      nameRef.current?.focus();
       return;
     }
     if (!email.includes('@')) {
       setProfileError('Email không hợp lệ');
+      emailRef.current?.focus();
       return;
     }
     const res = updateProfile({ name, email, position, avatarColor, avatarUrl });
@@ -131,10 +171,14 @@ export default function SettingsPage() {
     setPwdError('');
     if (!currentPwd || !newPwd || !confirmPwd) {
       setPwdError('Vui lòng nhập đầy đủ các ô mật khẩu');
+      if (!currentPwd) currentPwdRef.current?.focus();
+      else if (!newPwd) newPwdRef.current?.focus();
+      else confirmPwdRef.current?.focus();
       return;
     }
     if (newPwd !== confirmPwd) {
       setPwdError('Xác nhận mật khẩu mới chưa khớp');
+      confirmPwdRef.current?.focus();
       return;
     }
     const res = changePassword(currentPwd, newPwd);
@@ -159,11 +203,11 @@ export default function SettingsPage() {
       </div>
 
       {/* Section 1: Profile */}
-      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <section className="soft-card rounded-3xl p-4 sm:p-6 space-y-5 transition-colors hover:border-[var(--border-strong)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
-              <UserIcon className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
+              <UserIcon className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} aria-hidden="true" />
             </span>
             <div>
               <h2 className="text-base font-medium text-ink-primary">Thông tin tài khoản</h2>
@@ -184,7 +228,7 @@ export default function SettingsPage() {
             />
             <div className="space-y-3 flex-1 min-w-0">
               <p className="text-xs font-medium text-ink-secondary">Màu ảnh đại diện</p>
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {AVATAR_PRESETS.map((hex) => {
                   const selected = avatarColor.toLowerCase() === hex.toLowerCase();
                   return (
@@ -198,14 +242,14 @@ export default function SettingsPage() {
                         setHexDraft(hex);
                       }}
                       className={cn(
-                        'inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 transition-[transform,opacity] duration-150 hover:scale-105',
+                        'inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 transition-opacity duration-150',
                         selected
                           ? 'ring-2 ring-offset-2 ring-accent ring-offset-card opacity-100'
-                          : 'opacity-85 hover:opacity-100'
+                          : 'opacity-85 hover:opacity-100 hover:ring-2 hover:ring-[var(--border-strong)] hover:ring-offset-2 hover:ring-offset-card'
                       )}
                       style={{ backgroundColor: hex }}
                     >
-                      {selected && <Check className="h-3.5 w-3.5 text-white" strokeWidth={2} />}
+                      {selected && <Check className="h-3.5 w-3.5 text-white" strokeWidth={2} aria-hidden="true" />}
                     </button>
                   );
                 })}
@@ -226,7 +270,7 @@ export default function SettingsPage() {
                     style={{ backgroundColor: avatarColor }}
                     aria-hidden="true"
                   />
-                  <Pipette className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                  <Pipette className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>Tự chọn</span>
                 </button>
               </div>
@@ -239,9 +283,9 @@ export default function SettingsPage() {
                   setHexDraft(nextHex);
                 };
                 return (
-                  <div className="floating-panel rounded-xl p-4 space-y-3.5 max-w-md">
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5">
+                  <div className="floating-panel animate-fade-up rounded-xl p-4 space-y-4 max-w-md">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
                         <span
                           className="h-8 w-8 rounded-lg border border-white/20 shrink-0"
                           style={{ backgroundColor: avatarColor }}
@@ -256,6 +300,8 @@ export default function SettingsPage() {
                         name="avatar-hex-input"
                         type="text"
                         maxLength={7}
+                        autoComplete="off"
+                        spellCheck={false}
                         value={hexDraft}
                         aria-label="Mã màu Hex"
                         onChange={(e) => {
@@ -281,7 +327,7 @@ export default function SettingsPage() {
                           max={360}
                           value={h}
                           onChange={(e) => applyHsl(Number(e.target.value), s, l)}
-                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                           style={{
                             background:
                               'linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #5856d6, #af52de, #ff2d55, #ff3b30)',
@@ -302,7 +348,7 @@ export default function SettingsPage() {
                           max={100}
                           value={s}
                           onChange={(e) => applyHsl(h, Number(e.target.value), l)}
-                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                           style={{
                             background: `linear-gradient(90deg, hsl(${h}, 15%, ${l}%), hsl(${h}, 100%, ${l}%))`,
                           }}
@@ -322,7 +368,7 @@ export default function SettingsPage() {
                           max={75}
                           value={l}
                           onChange={(e) => applyHsl(h, s, Number(e.target.value))}
-                          className="h-3 sm:h-2.5 w-full cursor-pointer appearance-none rounded-full outline-none"
+                          className="h-3 sm:h-2 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                           style={{
                             background: `linear-gradient(90deg, hsl(${h}, ${s}%, 20%), hsl(${h}, ${s}%, 50%), hsl(${h}, ${s}%, 75%))`,
                           }}
@@ -341,8 +387,11 @@ export default function SettingsPage() {
                 Họ tên
               </label>
               <input
+                ref={nameRef}
                 id="settings-name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
@@ -353,8 +402,12 @@ export default function SettingsPage() {
                 Email
               </label>
               <input
+                ref={emailRef}
                 id="settings-email"
+                name="email"
                 type="email"
+                autoComplete="email"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
@@ -366,6 +419,7 @@ export default function SettingsPage() {
               </label>
               <select
                 id="settings-position"
+                name="position"
                 value={position}
                 onChange={(e) => setPosition(e.target.value)}
                 className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
@@ -383,10 +437,13 @@ export default function SettingsPage() {
               </label>
               <input
                 id="settings-avatar-url"
+                name="avatarUrl"
                 type="url"
+                autoComplete="url"
+                spellCheck={false}
                 value={avatarUrl}
                 onChange={(e) => setAvatarUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder="https://…"
                 className="input-field h-11 sm:h-10 w-full rounded-lg px-3 text-sm"
               />
             </div>
@@ -407,15 +464,14 @@ export default function SettingsPage() {
       </section>
 
       {/* Section 2: Password */}
-      <section className="soft-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <section className="soft-card rounded-3xl p-4 sm:p-6 space-y-5 transition-colors hover:border-[var(--border-strong)]">
         <div className="flex items-center justify-between gap-3 border-b border-hairline pb-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised border border-hairline">
-              <Lock className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} />
+              <Lock className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} aria-hidden="true" />
             </span>
             <div>
               <h2 className="text-base font-medium text-ink-primary">Đổi mật khẩu</h2>
-              <p className="text-xs text-ink-secondary">Mật khẩu mặc định của dữ liệu mẫu là itsc2026</p>
             </div>
           </div>
           <button
@@ -423,7 +479,7 @@ export default function SettingsPage() {
             onClick={() => setShowPwd((v) => !v)}
             className="inline-flex h-10 sm:h-8 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 text-xs text-ink-secondary hover:text-ink-primary"
           >
-            {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} /> : <Eye className="h-4 w-4" strokeWidth={1.5} />}
+            {showPwd ? <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" /> : <Eye className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />}
             {showPwd ? 'Ẩn' : 'Hiện'}
           </button>
         </div>
@@ -435,7 +491,9 @@ export default function SettingsPage() {
                 Mật khẩu hiện tại
               </label>
               <input
+                ref={currentPwdRef}
                 id="pwd-current"
+                name="currentPassword"
                 type={showPwd ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={currentPwd}
@@ -448,7 +506,9 @@ export default function SettingsPage() {
                 Mật khẩu mới
               </label>
               <input
+                ref={newPwdRef}
                 id="pwd-new"
+                name="newPassword"
                 type={showPwd ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={newPwd}
@@ -462,7 +522,9 @@ export default function SettingsPage() {
                 Xác nhận mật khẩu
               </label>
               <input
+                ref={confirmPwdRef}
                 id="pwd-confirm"
+                name="confirmPassword"
                 type={showPwd ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={confirmPwd}
@@ -484,6 +546,55 @@ export default function SettingsPage() {
             </Button>
           </div>
         </form>
+      </section>
+
+      {/* Section 3: CrowBuddy */}
+      <section className="soft-card rounded-3xl p-4 sm:p-6 space-y-4 transition-colors hover:border-[var(--border-strong)]">
+        <div className="flex items-center gap-3 border-b border-hairline pb-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised border border-hairline">
+            <Sparkles className="h-4 w-4 text-ink-secondary" strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-base font-medium text-ink-primary">CrowBuddy</h2>
+            <p className="text-xs text-ink-secondary">
+              Linh vật quạ nhỏ đồng hành ở góc màn hình khi đã đăng nhập
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-ink-secondary">
+            Tự động làm trò và chợp mắt ngẫu nhiên; nhấn vào quạ để xem làm trò hoặc kéo thả sang góc khác
+          </p>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={crowBuddyEnabled}
+            aria-label="Bật hoặc tắt pet CrowBuddy"
+            onClick={handleToggleCrowBuddy}
+            className="inline-flex shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-card cursor-pointer"
+          >
+            <span className="text-xs font-medium text-ink-secondary whitespace-nowrap">
+              {crowBuddyEnabled ? 'Đang bật' : 'Đang tắt'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-150 ease-calm',
+                crowBuddyEnabled
+                  ? 'bg-accent border-accent'
+                  : 'bg-raised border-[var(--border-strong)]'
+              )}
+            >
+              <span
+                className={cn(
+                  'h-4 w-4 rounded-full bg-white dark:bg-[#0c0816] transition-transform duration-150 ease-calm',
+                  crowBuddyEnabled ? 'translate-x-5' : 'translate-x-1'
+                )}
+              />
+            </span>
+          </button>
+        </div>
       </section>
     </div>
   );
