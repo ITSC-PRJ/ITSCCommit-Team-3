@@ -59,9 +59,11 @@ function hasTimezone(deadline: string): boolean {
   return /([zZ]|[+-]\d{2}:\d{2})$/.test(deadline);
 }
 
-function isValidDeadline(deadline: string): boolean {
+function isValidFutureDeadline(deadline: string): boolean {
   if (!hasTimezone(deadline)) return false;
-  return !Number.isNaN(Date.parse(deadline));
+  const time = Date.parse(deadline);
+  if (Number.isNaN(time)) return false;
+  return time > Date.now();
 }
 
 function isValidSubmissionUrl(value: string): boolean {
@@ -156,8 +158,8 @@ export async function PATCH(request: Request, context: RouteContext) {
     return badRequest("progressNote phải là chuỗi.");
   }
   if (patch.deadline !== undefined) {
-    if (!isNonEmptyString(patch.deadline) || !isValidDeadline(patch.deadline)) {
-      return badRequest("Deadline phải là ngày hợp lệ và có múi giờ.");
+    if (!isNonEmptyString(patch.deadline) || !isValidFutureDeadline(patch.deadline)) {
+      return badRequest("Deadline phải là ngày hợp lệ, có múi giờ và ở tương lai.");
     }
   }
   if (patch.submissionUrl !== undefined && patch.submissionUrl !== "") {
