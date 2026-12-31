@@ -3,7 +3,8 @@ export async function sendZaloMessage(chatId: string, text: string): Promise<voi
   const safeText = text.slice(0, 2000);
 
   if (!token) {
-    console.log("[ZALO giả]", chatId, safeText);
+    // Chỉ log metadata, không log nội dung tin (có thể chứa Zalo ID, tên task, link riêng tư).
+    console.log("[ZALO giả]", chatId, `(${safeText.length} ký tự)`);
     return;
   }
 

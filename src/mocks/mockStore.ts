@@ -16,7 +16,16 @@ const nextId = (list: { id: number }[]) => Math.max(0, ...list.map((x) => x.id))
 export const mockStore: Store = {
   async listUsers() { return db.users.map(hide); },
   async findUserByLogin(login) {
-    return db.users.find((u) => u.username === login || u.email === login) ?? null;
+    // Chuẩn hóa giống sheetStore: bỏ khoảng trắng hai đầu, không phân biệt hoa/thường.
+    const normalized = login.trim().toLowerCase();
+    if (!normalized) return null;
+    return (
+      db.users.find(
+        (u) =>
+          u.username.toLowerCase() === normalized ||
+          u.email.toLowerCase() === normalized
+      ) ?? null
+    );
   },
   async createUser(input) {
     const u: UserWithSecret = { ...input, id: nextId(db.users), role: "member", zaloId: "" };

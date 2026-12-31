@@ -62,6 +62,7 @@ test("CrowFlow scaffold has contract, mocks, stubs and env example", () => {
     "GOOGLE_PRIVATE_KEY=",
     "ZALO_BOT_TOKEN=",
     "ZALO_WEBHOOK_SECRET=",
+    "ZALO_LINK_SECRET=",
     "GEMINI_API_KEY=",
     "GEMINI_MODEL=",
   ]) {

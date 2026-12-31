@@ -134,13 +134,23 @@ export function verifyZaloLinkToken(
 
 /**
  * Bóc tách lệnh `link <mã>` từ tin nhắn Zalo.
- * - Trả null nếu KHÔNG phải lệnh link (để chat handler đi tiếp luồng thường).
- * - Trả "" nếu là lệnh link nhưng thiếu/thừa tham số.
- * - Trả chuỗi mã nếu đúng 2 token (mã sai sẽ do verifyZaloLinkToken báo INVALID).
+ * - Trả null nếu KHÔNG phải lệnh link (để chat handler đi tiếp luồng thường),
+ *   kể cả câu bắt đầu bằng chữ "link" nhưng là nội dung giao việc/link web
+ *   (ví dụ "link slide cho Minh..." hay "link https://drive.google.com/...").
+ * - Trả "" nếu tin nhắn chỉ đúng một từ "link" (thiếu mã, cần hướng dẫn cú pháp).
+ * - Trả chuỗi mã khi có đúng 2 token và token thứ hai bắt đầu bằng "ZL1."
+ *   (mã sai định dạng/chữ ký sẽ do verifyZaloLinkToken báo INVALID).
  */
 export function parseZaloLinkCommand(text: string): string | null {
-  const parts = typeof text === "string" ? text.trim().split(/\s+/) : [];
-  if (parts.length === 0 || parts[0].toLowerCase() !== "link") return null;
-  if (parts.length !== 2) return "";
-  return parts[1];
+  if (typeof text !== "string") return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const parts = trimmed.split(/\s+/);
+  if (parts[0].toLowerCase() !== "link") return null;
+  if (parts.length === 1) return "";
+  if (parts.length === 2 && parts[1].startsWith(`${TOKEN_PREFIX}.`)) {
+    return parts[1];
+  }
+  return null;
 }

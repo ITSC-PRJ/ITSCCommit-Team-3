@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs && npm run test:unit",
+    "test:unit": "node tests/run-unit.mjs",
+    "test:ai": "tsx src/lib/ai/extractTask.test.ts && tsx src/lib/ai/extractTask.hard.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.1",

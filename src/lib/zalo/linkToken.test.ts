@@ -78,7 +78,13 @@ async function runTests(): Promise<void> {
   assert.equal(parseZaloLinkCommand(`  LINK   ${created.token}  `), created.token);
   assert.equal(parseZaloLinkCommand("Giao Minh làm slide"), null);
   assert.equal(parseZaloLinkCommand("link"), "");
-  assert.equal(parseZaloLinkCommand("link a b"), "");
+  assert.equal(parseZaloLinkCommand("link ZL1.sai.sai"), "ZL1.sai.sai");
+  // Không bắt nhầm tin giao việc / link web bắt đầu bằng chữ "link"
+  assert.equal(parseZaloLinkCommand("link a b"), null);
+  assert.equal(parseZaloLinkCommand("link https://drive.google.com/file/d/abc"), null);
+  assert.equal(parseZaloLinkCommand("link slide cho Minh, hạn 20h thứ Sáu"), null);
+  assert.equal(parseZaloLinkCommand("link abc"), null);
+  assert.equal(parseZaloLinkCommand(""), null);
   console.log("PASS 7: parseZaloLinkCommand phân biệt lệnh link / thiếu mã / tin thường");
 }
 
