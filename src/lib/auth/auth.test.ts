@@ -156,6 +156,36 @@ async function runTests(): Promise<void> {
   }
   console.log("PASS 8: GET /api/auth/users trả danh sách user cho Admin & ẩn passwordHash");
 
+  // 10. Đăng nhập admin mẫu bằng mật khẩu demo -> 200, role admin, ẩn passwordHash
+  const okAdminLogin = await loginPost(
+    new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: "dung", password: "itsc2026" }),
+    })
+  );
+  assert.equal(okAdminLogin.status, 200);
+  const adminLoginJson = (await okAdminLogin.json()) as ApiResponse<{ user: User }>;
+  assert.equal(adminLoginJson.ok, true);
+  if (adminLoginJson.ok) {
+    assert.equal(adminLoginJson.data.user.username, "dung");
+    assert.equal(adminLoginJson.data.user.role, "admin");
+    assert.equal("passwordHash" in adminLoginJson.data.user, false);
+  }
+  extractCookiePair(okAdminLogin);
+  console.log("PASS 10: Admin mẫu dung đăng nhập được bằng mật khẩu demo & ẩn passwordHash");
+
+  // 11. Sai mật khẩu admin -> 401 (không đăng nhập tự động)
+  const badAdminLogin = await loginPost(
+    new Request("http://localhost/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: "dung", password: "sai-mat-khau" }),
+    })
+  );
+  assert.equal(badAdminLogin.status, 401);
+  console.log("PASS 11: Sai mật khẩu admin trả 401 (không tự động cấp quyền)");
+
   // 9. Logout xóa cookie (Max-Age=0)
   const logoutRes = await logoutPost();
   assert.equal(logoutRes.status, 200);

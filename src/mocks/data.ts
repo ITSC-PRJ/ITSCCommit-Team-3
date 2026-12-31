@@ -1,11 +1,17 @@
 import type { Task, UserWithSecret } from "@/contracts/types";
 
-/** Dữ liệu giả (Tài liệu 1, mục f). Dũng giữ và KHÓA sau ngày 1. */
+/**
+ * Dữ liệu giả (Tài liệu 1, mục f). Dũng giữ và KHÓA sau ngày 1.
+ * passwordHash là bcrypt của mật khẩu DEMO "itsc2026" (chỉ dùng khi USE_MOCK=true;
+ * KHÔNG dùng cho tài khoản thật / production). Cần đổi phải báo cả nhóm.
+ */
+const DEMO_PASSWORD_HASH = "$2b$10$YBPxl9Wx2ZpnBE4s7qxZFusKpZyj9TL1Pq19k.pKZLRThBfXzEAXK";
+
 export const mockUsers: UserWithSecret[] = [
   { id: 1, username: "dung", email: "dung@example.com", displayName: "Dũng",
-    role: "admin", zaloId: "zalo-admin", passwordHash: "" },
+    role: "admin", zaloId: "zalo-admin", passwordHash: DEMO_PASSWORD_HASH },
   { id: 2, username: "minh", email: "minh@example.com", displayName: "Minh",
-    role: "member", zaloId: "", passwordHash: "" },
+    role: "member", zaloId: "", passwordHash: DEMO_PASSWORD_HASH },
 ];
 
 export const mockTasks: Task[] = [

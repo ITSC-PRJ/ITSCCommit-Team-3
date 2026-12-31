@@ -4,14 +4,17 @@ import type {
   TaskPatch,
   TaskStatus,
   User,
-  UserWithSecret,
 } from '@/contracts/types';
-import { mockTasks, mockUsers } from '@/mocks/data';
+import { mockTasks } from '@/mocks/data';
 
 /**
- * Hằng số chọn tài khoản mock khi chạy cục bộ (NEXT_PUBLIC_UI_MOCK !== "false").
+ * Tài khoản admin mẫu để đối chiếu khi test cục bộ.
+ * KHÔNG tự động đăng nhập: phải gọi login() với mật khẩu demo bên dưới.
  */
 export const MOCK_USERNAME = 'dung';
+
+/** Mật khẩu DEMO của dữ liệu giả (không phải secret; chỉ dùng khi NEXT_PUBLIC_UI_MOCK !== "false"). */
+const MOCK_DEMO_PASSWORD = 'itsc2026';
 
 const isUiMock = () => process.env.NEXT_PUBLIC_UI_MOCK !== 'false';
 
@@ -35,29 +38,40 @@ export function isNotFoundError(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 404 || err.code === 'NOT_FOUND');
 }
 
+/** Bản ghi UI mock: chỉ giữ mật khẩu demo ở client, KHÔNG import passwordHash từ src/mocks/data.ts. */
+interface UiMockUser extends User {
+  demoPassword: string;
+}
+
 interface MockSessionState {
-  users: UserWithSecret[];
+  users: UiMockUser[];
   tasks: Task[];
   currentUsername: string | null;
 }
+
+const UI_MOCK_USERS: UiMockUser[] = [
+  { id: 1, username: 'dung', email: 'dung@example.com', displayName: 'Dũng',
+    role: 'admin', zaloId: 'zalo-admin', demoPassword: MOCK_DEMO_PASSWORD },
+  { id: 2, username: 'minh', email: 'minh@example.com', displayName: 'Minh',
+    role: 'member', zaloId: '', demoPassword: MOCK_DEMO_PASSWORD },
+];
 
 const g = globalThis as unknown as { __crowflowUiMock?: MockSessionState };
 
 function getMockDb(): MockSessionState {
   if (!g.__crowflowUiMock) {
     g.__crowflowUiMock = {
-      users: mockUsers.map((u) => ({ ...u })),
+      users: UI_MOCK_USERS.map((u) => ({ ...u })),
       tasks: mockTasks.map((t) => ({ ...t })),
-      currentUsername: MOCK_USERNAME,
+      currentUsername: null,
     };
   }
   return g.__crowflowUiMock;
 }
 
-function stripSecret(user: UserWithSecret): User {
-  const { passwordHash, ...safe } = user;
-  void passwordHash;
-  return { ...safe };
+function stripSecret({ demoPassword, ...safe }: UiMockUser): User {
+  void demoPassword; // Không bao giờ trả mật khẩu ra ngoài
+  return safe;
 }
 
 function nextId(items: { id: number }[]): number {
@@ -111,7 +125,7 @@ async function requestApi<T>(url: string, init?: RequestInit): Promise<T> {
   return payload.data;
 }
 
-function requireMockUser(): UserWithSecret {
+function requireMockUser(): UiMockUser {
   const db = getMockDb();
   if (!db.currentUsername) {
     throw new ApiError('Bạn chưa đăng nhập.', 401, 'UNAUTHORIZED');
@@ -184,14 +198,14 @@ export async function register(input: RegisterInput): Promise<User> {
     ) {
       throw new ApiError('Tên hiển thị đã tồn tại.', 409, 'CONFLICT');
     }
-    const created: UserWithSecret = {
+    const created: UiMockUser = {
       id: nextId(db.users),
       username: cleanUsername,
       email: cleanEmail,
       displayName: cleanDisplayName,
       role: 'member',
       zaloId: '',
-      passwordHash: input.password,
+      demoPassword: input.password,
     };
     db.users.push(created);
     return stripSecret(created);
@@ -220,7 +234,7 @@ export async function login(loginValue: string, password: string): Promise<User>
     const user = db.users.find(
       (u) => u.username.toLowerCase() === cleanLogin || u.email.toLowerCase() === cleanLogin
     );
-    if (!user || (user.passwordHash && user.passwordHash !== password)) {
+    if (!user || !user.demoPassword || user.demoPassword !== password) {
       throw new ApiError('Sai tên đăng nhập hoặc mật khẩu.', 401, 'UNAUTHORIZED');
     }
     db.currentUsername = user.username;
