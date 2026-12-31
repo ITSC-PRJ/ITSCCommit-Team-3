@@ -248,6 +248,26 @@ async function runTests(): Promise<void> {
   await store.clearPending("zalo-admin");
   assert.equal(await store.getPending("zalo-admin"), null);
   console.log("PASS 6: Pending (getPending, setPending ghi đè, clearPending) hoạt động chính xác");
+
+  // 7. setUserZaloId: ghi zalo_id, chặn trùng user khác, hủy liên kết, không lộ passwordHash
+  const linked = await store.setUserZaloId(2, "zalo-minh-new");
+  assert.ok(linked);
+  assert.equal(linked.id, 2);
+  assert.equal(linked.zaloId, "zalo-minh-new");
+  assert.equal(linked.role, "member");
+  assert.equal("passwordHash" in linked, false);
+  assert.equal(usersSheet.rawRows[2].zalo_id, "zalo-minh-new");
+
+  assert.equal(await store.setUserZaloId(1, "zalo-minh-new"), null); // đang thuộc user 2
+  assert.equal(usersSheet.rawRows[0].zalo_id, "zalo-admin");
+
+  const unlinked = await store.setUserZaloId(2, "");
+  assert.ok(unlinked);
+  assert.equal(unlinked.zaloId, "");
+  assert.equal(usersSheet.rawRows[2].zalo_id, "");
+
+  assert.equal(await store.setUserZaloId(999, "zalo-ghost"), null);
+  console.log("PASS 7: setUserZaloId ghi/hủy zalo_id, chặn trùng user khác & ẩn passwordHash");
 }
 
 runTests().catch((error: unknown) => {

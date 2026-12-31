@@ -5,7 +5,6 @@ import { flushSync } from 'react-dom';
 import type {
   BotMessage,
   ClubPosition,
-  DemoRolePreset,
   PersistedState,
   Project,
   ProjectStatus,
@@ -66,9 +65,9 @@ const ZALO_PROJECT_SCENARIOS: ZaloProjectScenario[] = [
     sourceChat: 'Nhóm Zalo CLB ITSC',
     daysAhead: 12,
     time: '23:59',
-    memberUsernames: ['dung.tv', 'huy'],
+    memberUsernames: ['dung.tv', 'hoang'],
     buildRawText: (dateVN) =>
-      `@CrowFlow mở dự án Truyền thông ITSC Hackathon 2027, deadline ${dateVN} 23:59, thêm Dung và Huy lên kế hoạch bài đăng.`,
+      `@CrowFlow mở dự án Truyền thông ITSC Hackathon 2027, deadline ${dateVN} 23:59, thêm Dung và Hoàng lên kế hoạch bài đăng.`,
   },
   {
     name: 'Thiết kế bộ nhận diện CLB mùa xuân',
@@ -101,11 +100,6 @@ const AVATAR_COLORS = [
   '#5A6280',
 ];
 
-const DEMO_USER_IDS: Record<DemoRolePreset, string> = {
-  admin: 'u-admin-1',
-  member: 'u-mem-1',
-};
-
 interface AppContextValue {
   hydrated: boolean;
   users: User[];
@@ -131,7 +125,6 @@ interface AppContextValue {
   addToast: (toast: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: string) => void;
   login: (identifier: string, password: string) => { ok: boolean; error?: string };
-  loginDemo: (preset?: DemoRolePreset) => void;
   register: (payload: {
     username: string;
     name: string;
@@ -140,7 +133,6 @@ interface AppContextValue {
     position: ClubPosition;
   }) => { ok: boolean; error?: string };
   logout: () => void;
-  switchDemoRole: (preset: DemoRolePreset) => void;
   createProject: (payload: {
     name: string;
     code: string;
@@ -451,21 +443,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [state.users, addToast]
   );
 
-  const loginDemo = useCallback(
-    (preset: DemoRolePreset = 'admin') => {
-      const targetId = DEMO_USER_IDS[preset];
-      const user = state.users.find((u) => u.id === targetId) ?? state.users[0];
-      if (!user) return;
-      setState((prev) => ({ ...prev, currentUserId: user.id }));
-      addToast({
-        title: 'Đã vào chế độ Demo',
-        description: `Vai trò: ${preset === 'admin' ? 'Admin' : 'Member'} (${user.name}).`,
-        variant: 'info',
-      });
-    },
-    [state.users, addToast]
-  );
-
   const register = useCallback(
     (payload: {
       username: string;
@@ -549,22 +526,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, currentUserId: null }));
     addToast({ title: 'Đã đăng xuất khỏi CrowFlow', variant: 'info' });
   }, [addToast]);
-
-  const switchDemoRole = useCallback(
-    (preset: DemoRolePreset) => {
-      const targetId = DEMO_USER_IDS[preset];
-      const user = state.users.find((u) => u.id === targetId);
-      if (!user) return;
-      setState((prev) => ({ ...prev, currentUserId: user.id }));
-      const label = preset === 'admin' ? 'Admin' : 'Member thường';
-      addToast({
-        title: `Đã chuyển góc nhìn: ${label}`,
-        description: `${user.name} · ${user.position}`,
-        variant: 'info',
-      });
-    },
-    [state.users, addToast]
-  );
 
   const createProject = useCallback(
     (payload: {
@@ -1657,10 +1618,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     addToast,
     dismissToast,
     login,
-    loginDemo,
     register,
     logout,
-    switchDemoRole,
     createProject,
     updateProjectStatus,
     deleteProject,

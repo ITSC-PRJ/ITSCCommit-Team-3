@@ -7,7 +7,7 @@ function offsetISO(baseMs: number, deltaMs: number): string {
 }
 
 export function createInitialSeed(baseNowMs: number = Date.now()): PersistedState {
-  // Chỉ giữ 5 tài khoản đăng nhập cho giao diện UI/UX.
+  // Chỉ giữ 4 tài khoản đăng nhập cho giao diện UI/UX (1 Admin: Dũng; 3 Member).
   const users = [
     {
       id: 'u-admin-1',
@@ -22,20 +22,6 @@ export function createInitialSeed(baseNowMs: number = Date.now()): PersistedStat
       zaloCode: 'CF-DUNG-8421',
       zaloLinked: true,
       joinedAt: offsetISO(baseNowMs, -180 * DAY),
-    },
-    {
-      id: 'u-admin-2',
-      username: 'huy',
-      displayName: 'Huy',
-      name: 'Huy',
-      email: 'huy@itsc.edu.vn',
-      password: 'itsc2026',
-      position: 'Phó Chủ nhiệm',
-      role: 'admin' as const,
-      avatarColor: '#4E4EC4',
-      zaloCode: 'CF-HUY-3094',
-      zaloLinked: true,
-      joinedAt: offsetISO(baseNowMs, -172 * DAY),
     },
     {
       id: 'u-mem-1',

@@ -227,7 +227,7 @@ ZALO_WEBHOOK_SECRET=test-secret-123
 ZALO_BOT_TOKEN=
 ```
 
-> Từ PR #10, `/api/tasks` cần cookie đăng nhập (không còn tự động coi là admin). Với `USE_MOCK=true`, có thể gọi `POST /api/auth/register` để tạo tài khoản `member` và lấy cookie; 2 user mẫu trong `src/mocks/data.ts` có `passwordHash` rỗng nên chưa đăng nhập bằng mật khẩu được. Muốn test quyền admin ở chế độ mock cần cả nhóm đồng ý cập nhật `passwordHash` mẫu (file đang KHÓA), hoặc chuyển `USE_MOCK=false` với Sheet thật.
+> Từ PR #10, `/api/tasks` cần cookie đăng nhập (không còn tự động coi là admin). Với `USE_MOCK=true`, đăng nhập bằng `POST /api/auth/login` với `{"login":"dung","password":"itsc2026"}` để lấy cookie **admin**, hoặc `{"login":"minh","password":"itsc2026"}` cho **member** (mật khẩu demo đã băm bcrypt trong `src/mocks/data.ts`, chỉ dùng cục bộ). Có thể gọi `POST /api/auth/register` để tạo thêm tài khoản `member`; muốn test Sheet thật thì đổi `USE_MOCK=false`.
 
 ### Prompt 0: Soát khung dự án ngày 1
 
@@ -274,12 +274,12 @@ createdBy = username người đăng nhập. Trả 201 với { task }.
 Body không phải JSON thì 400.
 ```
 
-**Kiểm tra** (từ PR #10 phải có cookie phiên; đăng ký trước để lấy cookie):
+**Kiểm tra** (từ PR #10 phải có cookie phiên; đăng nhập admin mẫu để lấy cookie):
 
 ```bash
-curl -c cookies.txt -X POST http://localhost:3000/api/auth/register \
+curl -c cookies.txt -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"testuser","email":"test@example.com","displayName":"Test","password":"password123"}'
+  -d '{"login":"dung","password":"itsc2026"}'
 
 curl -b cookies.txt http://localhost:3000/api/tasks
 
@@ -288,8 +288,8 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/tasks \
   -d '{"title":"Test","assignee":"minh","deadline":"2027-01-20T20:00:00+07:00"}'
 ```
 
-- **Mong đợi:** lệnh đăng ký trả `201`; `GET /api/tasks` thấy 2 task giả; `POST` bằng cookie **admin** thấy `201` và task có `id` là 3. Đổi `assignee` thành `abc` thấy `400`. Bỏ `-b cookies.txt` thì các lệnh task trả `401`.
-- **Lưu ý quyền:** tài khoản đăng ký mới có quyền `member` nên `POST /api/tasks` trả `403`; muốn test quyền admin xem ghi chú ở đầu mục 6 (về `passwordHash` mẫu rỗng hoặc dùng `USE_MOCK=false` với Sheet thật).
+- **Mong đợi:** lệnh đăng nhập trả `200` + `user.role = "admin"`; `GET /api/tasks` thấy 2 task giả; `POST` bằng cookie **admin** thấy `201` và task có `id` là 3. Đổi `assignee` thành `abc` thấy `400`. Bỏ `-b cookies.txt` thì các lệnh task trả `401`.
+- **Lưu ý quyền:** đăng nhập `minh` hoặc tài khoản đăng ký mới có quyền `member` nên `POST /api/tasks` trả `403`; muốn test quyền admin dùng `dung` / `itsc2026` (xem ghi chú ở đầu mục 6).
 - **Lỗi thường gặp:** `Connection refused` là Terminal 1 chưa chạy.
 - **Sửa lỗi:** `Lệnh [dán] trả về [dán]. Terminal chạy web báo [dán]. Sửa route.ts.`
 
@@ -350,6 +350,8 @@ curl -i -X POST http://localhost:3000/api/zalo/webhook \
 
 - **Mong đợi:** Terminal 2 thấy `200`. Terminal 1 thấy dòng `[ZALO giả]`. Đổi mã bí mật thành sai thì thấy `403`.
 - **Sửa lỗi:** `Gửi lệnh [dán], nhận [dán], log máy chủ [dán]. Sửa webhook.`
+
+> **Setup Zalo ID (đã chọn Cách 3):** xem [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md) và [thiết kế chi tiết](de-xuat-lien-ket-zalo-va-xu-ly-trung-ten.md). **Đã triển khai code (chưa commit)** trong vùng Dũng: `src/lib/zalo/linkToken.ts` (ký/verify mã HMAC TTL 10 phút + `parseZaloLinkCommand`, test `linkToken.test.ts`) và `src/app/api/zalo/link/route.ts` (`POST` tạo mã cho chính phiên đăng nhập, `DELETE` hủy liên kết của mình / admin hủy hộ qua `?userId=`, test `route.test.ts`), dùng biến env mới `ZALO_LINK_SECRET` (để trống trong `.env.example`, giá trị thật chỉ ở `.env.local`/Vercel). Webhook hiện tại **không cần sửa**; đã mở khóa thêm `Store.setUserZaloId` + `mockStore` + `.env.example` (Dũng), `sheetStore.ts` (Kiên) và `handleChatMessage.ts` + `link.test.ts` (Duyên). Phần còn lại giao Huy (card web, Prompt 8 trong Tài liệu 2-Huy) và cấu hình production (`USE_MOCK=false`, `GOOGLE_*`, `SESSION_SECRET`, `ZALO_LINK_SECRET`).
 
 ### Prompt 6: Đưa lên mạng
 

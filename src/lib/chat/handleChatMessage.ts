@@ -1,5 +1,9 @@
 import type { IncomingMessage, Store, User } from "@/contracts/types";
 import { extractTask } from "@/lib/ai/extractTask";
+import {
+  parseZaloLinkCommand,
+  verifyZaloLinkToken,
+} from "@/lib/zalo/linkToken";
 
 const VIETNAM_TIMEZONE = "Asia/Ho_Chi_Minh";
 
@@ -82,14 +86,71 @@ function buildWebFallbackMessage(prefix: string): string {
   return `${prefix} Bạn vui lòng tạo việc trên web nhé.`;
 }
 
-function findAdminSender(users: User[], senderZaloId: string): User | undefined {
-  if (!senderZaloId) {
-    return undefined;
+function findSendersByZaloId(users: User[], senderZaloId: string): User[] {
+  if (!senderZaloId) return [];
+  return users.filter((user) => user.zaloId.trim() === senderZaloId);
+}
+
+/**
+ * Xử lý lệnh `link <mã>` (Cách 3 — docs/CrowFlow-ZaloId-Setup.md).
+ * Trả null nếu tin nhắn KHÔNG phải lệnh link để đi tiếp luồng giao việc.
+ * Chỉ ghi zalo_id, không đổi role, không đụng Pending, không gọi AI.
+ */
+async function handleZaloLinkCommand(
+  msg: IncomingMessage,
+  senderZaloId: string,
+  users: User[],
+  store: Store
+): Promise<string | null> {
+  const linkArg = parseZaloLinkCommand(msg.text);
+  if (linkArg === null) return null;
+  if (linkArg === "") {
+    return "Bạn chưa nhập mã liên kết. Cú pháp: link <mã>. Hãy lấy mã ở trang Cài đặt trên web và gửi trong chat riêng với bot nhé.";
   }
 
-  return users.find(
-    (user) => user.zaloId.trim() === senderZaloId && user.role === "admin"
+  const verified = verifyZaloLinkToken(linkArg);
+  if (!verified.ok) {
+    if (verified.reason === "NOT_CONFIGURED") {
+      return "Tính năng liên kết Zalo chưa được cấu hình đầy đủ trên hệ thống, bạn vui lòng báo admin.";
+    }
+    if (verified.reason === "EXPIRED") {
+      return "Mã liên kết đã hết hạn. Bạn hãy bấm tạo mã mới trên web rồi gửi lại nhé.";
+    }
+    return "Mã liên kết không hợp lệ. Bạn hãy kiểm tra lại và sao chép đầy đủ mã từ web rồi gửi lại nhé.";
+  }
+
+  const targetUser = users.find((user) => user.id === verified.userId);
+  if (!targetUser) {
+    return "Không tìm thấy tài khoản nhận liên kết trong danh sách thành viên.";
+  }
+
+  const ownedByOther = users.some(
+    (user) =>
+      user.id !== targetUser.id &&
+      user.zaloId.trim() !== "" &&
+      user.zaloId.trim() === senderZaloId
   );
+  if (ownedByOther) {
+    return "Zalo này đang được liên kết với một tài khoản CrowFlow khác. Bạn hãy hủy liên kết ở tài khoản cũ trước rồi thử lại.";
+  }
+
+  const currentZaloId = targetUser.zaloId.trim();
+  if (currentZaloId === senderZaloId) {
+    return `Zalo của bạn đã được liên kết với tài khoản ${targetUser.displayName} (${targetUser.username}, quyền: ${targetUser.role}).`;
+  }
+  if (currentZaloId !== "") {
+    return `Tài khoản ${targetUser.username} đang liên kết với một Zalo ID khác. Hãy bấm "Hủy liên kết Zalo" trên web rồi lấy mã mới để đổi Zalo.`;
+  }
+
+  const saved = await store.setUserZaloId(targetUser.id, senderZaloId);
+  if (!saved) {
+    return "Không thể hoàn tất liên kết lúc này. Bạn vui lòng thử lại hoặc hủy liên kết trên web trước nhé.";
+  }
+
+  if (saved.role === "admin") {
+    return `Đã liên kết Zalo với ${saved.displayName} (${saved.username}), quyền: admin. Bạn có thể giao việc qua bot và trả lời y hoặc n để xác nhận.`;
+  }
+  return `Đã liên kết Zalo với ${saved.displayName} (${saved.username}), quyền: member. Bot đã nhận diện được bạn; hiện tính năng giao việc qua bot chỉ dành cho admin.`;
 }
 
 export async function handleChatMessage(
@@ -98,12 +159,27 @@ export async function handleChatMessage(
 ): Promise<string> {
   try {
     const senderZaloId = msg.senderZaloId.trim();
+    if (!senderZaloId) {
+      return "Không xác định được người gửi. Bạn vui lòng thử lại nhé.";
+    }
     const users = await store.listUsers();
 
-    // Bước 1: Kiểm tra người gửi có phải admin hay không
-    const sender = findAdminSender(users, senderZaloId);
+    // Bước 0: Lệnh liên kết Zalo (không cần quyền admin, không đụng Pending)
+    const linkReply = await handleZaloLinkCommand(msg, senderZaloId, users, store);
+    if (linkReply !== null) return linkReply;
+
+    // Bước 1: Nhận diện người gửi theo zalo_id; phân biệt lạ / member / admin
+    const senders = findSendersByZaloId(users, senderZaloId);
+    if (senders.length > 1) {
+      return "Zalo ID này đang được gán trùng cho nhiều tài khoản trong danh sách, vui lòng nhờ admin kiểm tra lại cột zalo_id trên Sheet.";
+    }
+
+    const sender = senders[0];
     if (!sender) {
-      return `Bạn chưa được cấp quyền giao việc. ID Zalo của bạn: ${senderZaloId || "(không rõ)"}`;
+      return `Bạn chưa được cấp quyền giao việc. ID Zalo của bạn: ${senderZaloId}. Nếu đã có tài khoản CrowFlow, hãy đăng nhập web và lấy mã liên kết rồi nhắn riêng cho bot "link <mã>" nhé.`;
+    }
+    if (sender.role === "member") {
+      return `Chào ${sender.displayName} (${sender.username}), Zalo của bạn đã liên kết với tài khoản member này. Bạn chưa được cấp quyền giao việc qua bot vì tính năng này chỉ dành cho admin.`;
     }
 
     const lastWord = getLastWord(msg.text);

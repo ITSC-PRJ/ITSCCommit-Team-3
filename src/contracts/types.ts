@@ -58,6 +58,7 @@ export interface Store {
   createUser(input: {
     username: string; email: string; displayName: string; passwordHash: string;
   }): Promise<User>;
+  setUserZaloId(userId: number, zaloId: string): Promise<User | null>; // null nếu không có user hoặc zaloId thuộc user khác
   listTasks(): Promise<Task[]>;                 // không gồm task đã xóa
   getTask(id: number): Promise<Task | null>;
   createTask(input: NewTask): Promise<Task>;    // status = "Đã giao"
