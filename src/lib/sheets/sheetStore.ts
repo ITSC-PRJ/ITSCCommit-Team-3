@@ -379,6 +379,38 @@ export function createSheetStore(client: SheetClient): Store {
       };
     },
 
+    async setUserZaloId(userId: number, zaloId: string): Promise<User | null> {
+      if (!Number.isInteger(userId) || userId <= 0) return null;
+      const clean = zaloId.trim();
+      const rowId = String(userId);
+      const sheet = await client.getWorksheet(TAB_USERS);
+      const rows = await sheet.getRows();
+
+      // Chặn trùng zalo_id của user khác (kể cả dòng lỗi mà parseUserRow bỏ qua),
+      // đồng thời tìm dòng đích theo cột id có sẵn.
+      let targetRow: SheetRowLike | null = null;
+      for (const row of rows) {
+        const currentId = readCell(row, "id");
+        if (
+          clean !== "" &&
+          currentId !== rowId &&
+          readCell(row, "zalo_id") === clean
+        ) {
+          return null;
+        }
+        if (currentId === rowId) {
+          targetRow = row;
+        }
+      }
+      if (!targetRow) return null;
+
+      targetRow.set("zalo_id", clean);
+      await targetRow.save();
+
+      const updated = parseUserRow(targetRow);
+      return updated ? hideSecret(updated) : null;
+    },
+
     async listTasks(): Promise<Task[]> {
       const sheet = await client.getWorksheet(TAB_TASKS);
       const rows = await sheet.getRows();

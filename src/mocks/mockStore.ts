@@ -23,6 +23,19 @@ export const mockStore: Store = {
     db.users.push(u);
     return hide(u);
   },
+  async setUserZaloId(userId, zaloId) {
+    const clean = zaloId.trim();
+    const target = db.users.find((u) => u.id === userId);
+    if (!target) return null;
+    if (
+      clean !== "" &&
+      db.users.some((u) => u.id !== userId && u.zaloId.trim() === clean)
+    ) {
+      return null;
+    }
+    target.zaloId = clean;
+    return { ...hide(target) };
+  },
   async listTasks() { return db.tasks; },
   async getTask(id) { return db.tasks.find((t) => t.id === id) ?? null; },
   async createTask(input) {
