@@ -1,4 +1,9 @@
-import type { Project, ProjectStatus, Task } from '@/components/crowflow/types';
+import type { BotMessage, Project, ProjectStatus, Task } from '@/components/crowflow/types';
+
+export function isMessageUnreadForUser(msg: BotMessage, userId?: string | null): boolean {
+  if (!msg.unread || !userId) return false;
+  return !(msg.readByUserIds?.includes(userId) ?? false);
+}
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
@@ -25,6 +30,75 @@ export function getTaskProgressFraction(task: Task): number {
   }
   // 'Đã giao'
   return clRatio !== null ? clRatio * 0.65 : 0;
+}
+
+export interface ActiveProjectsWarningSummary {
+  hasActiveWarning: boolean;
+  title: string;
+  body: string;
+  inProgressCount: number;
+  assignedTasksCount: number;
+  workingTasksCount: number;
+  totalTasksCount: number;
+}
+
+export function summarizeActiveProjectsWarning(
+  selectedProjects: Project[],
+  allTasks: Task[]
+): ActiveProjectsWarningSummary {
+  const inProgressCount = selectedProjects.filter((p) => p.status === 'in_progress').length;
+  const selectedIds = new Set(selectedProjects.map((p) => p.id));
+  const relatedTasks = allTasks.filter((t) => selectedIds.has(t.projectId));
+  const assignedTasksCount = relatedTasks.filter((t) => t.status === 'Đã giao').length;
+  const workingTasksCount = relatedTasks.filter((t) => t.status === 'Đang làm').length;
+  const totalTasksCount = relatedTasks.length;
+
+  const hasActiveWarning =
+    inProgressCount > 0 || assignedTasksCount > 0 || workingTasksCount > 0;
+
+  if (!hasActiveWarning) {
+    return {
+      hasActiveWarning: false,
+      title: '',
+      body: '',
+      inProgressCount,
+      assignedTasksCount,
+      workingTasksCount,
+      totalTasksCount,
+    };
+  }
+
+  const isSingle = selectedProjects.length === 1;
+  const title = isSingle
+    ? 'Cảnh báo: Dự án đang triển khai'
+    : 'Cảnh báo: Có dự án đang triển khai';
+
+  const taskParts: string[] = [];
+  if (assignedTasksCount > 0) taskParts.push(`${assignedTasksCount} task "Đã giao"`);
+  if (workingTasksCount > 0) taskParts.push(`${workingTasksCount} task "Đang làm"`);
+
+  let body = '';
+  if (inProgressCount > 0) {
+    body = isSingle
+      ? 'Dự án đang ở trạng thái Đang làm'
+      : `Có ${inProgressCount}/${selectedProjects.length} dự án đang ở trạng thái Đang làm`;
+    if (taskParts.length > 0) {
+      body += ` và còn ${taskParts.join(', ')} chưa hoàn thành`;
+    }
+  } else {
+    body = `Còn ${taskParts.join(', ')} chưa hoàn thành`;
+  }
+  body += '. Xóa sẽ làm mất toàn bộ tiến độ đang thực hiện.';
+
+  return {
+    hasActiveWarning: true,
+    title,
+    body,
+    inProgressCount,
+    assignedTasksCount,
+    workingTasksCount,
+    totalTasksCount,
+  };
 }
 
 export function isTaskCompletedAndExpired(task: Task, nowMs: number): boolean {

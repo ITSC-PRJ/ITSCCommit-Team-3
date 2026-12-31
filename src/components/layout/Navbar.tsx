@@ -13,7 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
-import { cn } from '@/components/crowflow/utils';
+import { cn, isMessageUnreadForUser } from '@/components/crowflow/utils';
 import { CrowMascot } from '@/components/ui/CrowMascot';
 import { CrowFlowWordmark } from '@/components/ui/CrowFlowWordmark';
 import { Avatar, RoleBadge } from '@/components/ui/Badge';
@@ -606,10 +606,14 @@ export function Navbar() {
 
   const unreadCount = useMemo(() => {
     if (!currentUser) return 0;
-    if (isAdmin) return messages.filter((m) => m.unread).length;
+    if (isAdmin) {
+      return messages.filter((m) => isMessageUnreadForUser(m, currentUser.id)).length;
+    }
     const allowedCodes = new Set(visibleProjects.map((p) => p.code.toUpperCase()));
     return messages.filter(
-      (m) => m.unread && (!m.projectCode || allowedCodes.has(m.projectCode.toUpperCase()))
+      (m) =>
+        isMessageUnreadForUser(m, currentUser.id) &&
+        (!m.projectCode || allowedCodes.has(m.projectCode.toUpperCase()))
     ).length;
   }, [messages, currentUser, isAdmin, visibleProjects]);
 

@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Plus, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
-import { calculateProjectProgress, cn } from '@/components/crowflow/utils';
+import {
+  calculateProjectProgress,
+  cn,
+  summarizeActiveProjectsWarning,
+} from '@/components/crowflow/utils';
 import { Avatar, ProjectCodeChip, ProjectStatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/CrowButton';
 import { ConfirmDeleteModal } from '@/components/ui/ConfirmDeleteModal';
@@ -196,6 +200,7 @@ export function ProjectDetailView({
       ? projectTasks
       : projectTasks.filter((t) => t.status === statusFilter);
   const progress = calculateProjectProgress(project.id, tasks, project.status);
+  const projectDeleteWarning = summarizeActiveProjectsWarning([project], allProjectTasks);
   const isCompleted = project.status === 'completed';
   const isOverdue =
     !isCompleted && nowMs !== null && new Date(project.deadline).getTime() < nowMs;
@@ -430,6 +435,12 @@ export function ProjectDetailView({
           entityLabel="dự án"
           itemName={`${project.code} — ${project.name}`}
           impactSummary={`Sẽ xóa kèm ${allProjectTasks.length} task và ${reports.filter((r) => r.projectId === project.id).length} báo cáo thuộc dự án này.`}
+          activeWarningTitle={
+            projectDeleteWarning.hasActiveWarning ? projectDeleteWarning.title : undefined
+          }
+          activeWarningBody={
+            projectDeleteWarning.hasActiveWarning ? projectDeleteWarning.body : undefined
+          }
         />
       )}
     </div>

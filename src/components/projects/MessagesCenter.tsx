@@ -18,7 +18,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
-import { cn, formatDateTimeVN, formatRelativeTimeVN } from '@/components/crowflow/utils';
+import {
+  cn,
+  formatDateTimeVN,
+  formatRelativeTimeVN,
+  isMessageUnreadForUser,
+} from '@/components/crowflow/utils';
 import { ProjectCodeChip } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/CrowButton';
 import type { BotMessageType } from '@/components/crowflow/types';
@@ -104,7 +109,10 @@ export function MessagesCenter() {
     return scopedMessages.filter((m) => m.type === filter);
   }, [scopedMessages, filter]);
 
-  const unreadCount = useMemo(() => scopedMessages.filter((m) => m.unread).length, [scopedMessages]);
+  const unreadCount = useMemo(
+    () => scopedMessages.filter((m) => isMessageUnreadForUser(m, currentUser?.id)).length,
+    [scopedMessages, currentUser?.id]
+  );
 
   return (
     <div className="space-y-5 animate-fade-up">
@@ -166,6 +174,7 @@ export function MessagesCenter() {
               : msg.type === 'update'
               ? RefreshCw
               : Bell;
+          const isUnread = isMessageUnreadForUser(msg, currentUser?.id);
           const zaloEvent = msg.zaloEvent;
           const isPending = zaloEvent?.confirmationStatus === 'pending';
           const isConfirmed = zaloEvent?.confirmationStatus === 'confirmed';
@@ -184,13 +193,13 @@ export function MessagesCenter() {
               style={{ '--stagger': Math.min(idx, 5) } as React.CSSProperties}
               className={cn(
                 'soft-card animate-stagger rounded-[22px] p-4 sm:p-5 flex items-start gap-3 transition-colors hover:border-[var(--border-strong)]',
-                msg.unread && 'border-[var(--accent-border)]'
+                isUnread && 'border-[var(--accent-border)]'
               )}
             >
               <span
                 className={cn(
                   'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                  msg.unread || isPending
+                  isUnread || isPending
                     ? 'border-[var(--accent-border)] bg-accent-soft text-accent'
                     : 'bg-raised border-hairline text-ink-muted'
                 )}
@@ -229,7 +238,7 @@ export function MessagesCenter() {
                       Đã chỉnh sửa
                     </span>
                   )}
-                  {msg.unread && (
+                  {isUnread && (
                     <span
                       className="h-1.5 w-1.5 rounded-full bg-accent"
                       aria-label="Chưa đọc"

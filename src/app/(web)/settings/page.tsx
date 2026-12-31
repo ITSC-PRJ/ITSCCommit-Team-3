@@ -19,6 +19,7 @@ import {
   readCrowBuddyEnabled,
   writeCrowBuddyEnabled,
 } from '@/components/ui/CrowPet';
+import { ZaloLinkCard } from '@/components/crowflow/ZaloLinkCard';
 import { cn } from '@/components/crowflow/utils';
 
 const AVATAR_PRESETS = [
@@ -548,7 +549,10 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {/* Section 3: CrowBuddy */}
+      {/* Section 3: Zalo Link (Cách 3 — D5-B) */}
+      <ZaloLinkCard />
+
+      {/* Section 4: CrowBuddy */}
       <section className="soft-card rounded-3xl p-4 sm:p-6 space-y-4 transition-colors hover:border-[var(--border-strong)]">
         <div className="flex items-center gap-3 border-b border-hairline pb-4">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-raised border border-hairline">
