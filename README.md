@@ -19,7 +19,7 @@ crowflow/
 ├── tsconfig.json                      # TypeScript strict mode, path alias @/* -> ./src/*
 ├── next.config.ts                     # Cấu hình Next.js
 ├── tailwind.config.ts                 # Cấu hình Tailwind CSS 3.4 + theme variables
-├── .env.example                       # Mẫu 11 biến môi trường CrowFlow (Tài liệu 1, d7)
+├── .env.example                       # Mẫu 12 biến môi trường CrowFlow (Tài liệu 1, d7)
 ├── docs/
 │   ├── CrowFlow-TaiLieu1-TongQuyTrinh.md  # Tổng quy trình, contract d1-d7, luồng e, mock f, lịch i
 │   ├── CrowFlow-TaiLieu2-Dung.md          # Dũng: backend, API task, bot Zalo

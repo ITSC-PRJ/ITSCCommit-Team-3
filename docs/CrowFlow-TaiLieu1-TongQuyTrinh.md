@@ -344,6 +344,7 @@ Luật:
 - Code gặp dòng sai thì bỏ qua dòng đó, không được sập.
 - **Chia sẻ:** chỉ Gmail của Admin và email service account, quyền Người chỉnh sửa. Truy cập chung đặt là **Bị hạn chế**.
 - **Cấp Admin:** người đó đăng ký trên web, rồi đổi `role` thành `admin` trên Sheet và điền `zalo_id`.
+- **Liên kết Zalo không cần gõ tay ID (Cách 3, đã chọn):** xem [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md). Cả admin lẫn member đăng nhập web → lấy mã có hạn → nhắn `link <mã>` cho bot; bot tự ghi `from.id` vào `zalo_id`, **không** tự đổi `role`. Có thể hủy/đổi liên kết hoặc reset khi đổi admin; role vẫn chỉ đổi trên Sheet.
 - Bớt Admin thì đổi `role` và gỡ Gmail của họ khỏi Sheet.
 
 ### d6. Quy ước đặt tên
@@ -370,6 +371,7 @@ GOOGLE_SERVICE_ACCOUNT_EMAIL=
 GOOGLE_PRIVATE_KEY=
 ZALO_BOT_TOKEN=
 ZALO_WEBHOOK_SECRET=
+ZALO_LINK_SECRET=
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
@@ -421,6 +423,8 @@ Trong `handleChatMessage`, theo đúng thứ tự:
 
 Trong nhóm, câu `y`/`n` cũng phải @bot hoặc trả lời vào tin của bot.
 
+> **Setup/`link <mã>` (Cách 3):** trước bước 1, nếu tin bắt đầu bằng `link <mã>` thì bot xác thực mã lấy từ web, ghi `from.id` vào `zalo_id` của đúng tài khoản rồi báo `quyền: admin | member` theo `Users.role`; không đụng `Pending`, không gọi AI, không tự nâng quyền (chi tiết: [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md)). Người chưa liên kết vẫn nhận câu có `"Bạn chưa được cấp quyền"` và `ID Zalo của bạn: ...` kèm hướng dẫn liên kết.
+
 ### e2. Email và nhắc hạn
 
 Apps Script tự chạy 5 phút một lần.
@@ -455,9 +459,9 @@ import type { Task, UserWithSecret } from "@/contracts/types";
 
 export const mockUsers: UserWithSecret[] = [
   { id: 1, username: "dung", email: "dung@example.com", displayName: "Dũng",
-    role: "admin", zaloId: "zalo-admin", passwordHash: "" },
+    role: "admin", zaloId: "zalo-admin", passwordHash: "<bcrypt của mật khẩu demo>" },
   { id: 2, username: "minh", email: "minh@example.com", displayName: "Minh",
-    role: "member", zaloId: "", passwordHash: "" },
+    role: "member", zaloId: "", passwordHash: "<bcrypt của mật khẩu demo>" },
 ];
 
 export const mockTasks: Task[] = [
@@ -471,6 +475,8 @@ export const mockTasks: Task[] = [
     createdBy: "dung", createdAt: "2027-01-04T08:00:00+07:00" },
 ];
 ```
+
+> **Tài khoản demo (`USE_MOCK=true`):** `dung` (admin) và `minh` (member) dùng chung mật khẩu demo **`itsc2026`** (đã băm bằng bcrypt trong `passwordHash`). Chỉ dùng để test cục bộ, **không** dùng cho Sheet thật / production; giao diện và API đều **không tự động đăng nhập** admin, phải nhập mật khẩu qua `/api/auth/login`.
 
 ### `src/mocks/mockStore.ts`
 
