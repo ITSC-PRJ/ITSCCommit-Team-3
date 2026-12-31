@@ -1,7 +1,7 @@
 # CrowFlow — Quyết định cơ chế setup / liên kết Zalo ID
 
 > **Người soạn:** Dũng (Backend, bot Zalo) · **Ngày:** 30/12/2026  
-> **Trạng thái:** **Đã chọn Cách 3; Backend/Store/Bot (Dũng + mở khóa + Kiên + Duyên) đã code xong, chưa commit. Phần code còn lại giao các thành viên tự làm theo đặc tả: card web của Huy xem [Tài liệu 2-Huy mục 6, Prompt 8](CrowFlow-TaiLieu2-Huy.md); khi deploy cần `ZALO_LINK_SECRET` + `USE_MOCK=false`.**  
+> **Trạng thái:** **Đã chọn Cách 3; Backend/Store/Bot (Dũng + mở khóa + Kiên + Duyên) đã code xong và merge qua PR #31 (merge commit `51d0944`). Phần code còn lại giao các thành viên tự làm theo đặc tả: card web của Huy xem [Tài liệu 2-Huy mục 6, Prompt 8](CrowFlow-TaiLieu2-Huy.md); khi deploy cần `ZALO_LINK_SECRET` + `USE_MOCK=false`.**  
 > **Tài liệu liên quan:** [Tổng quy trình](CrowFlow-TaiLieu1-TongQuyTrinh.md) (mục d5, e1), [Tài liệu 2-Dũng](CrowFlow-TaiLieu2-Dung.md), [Thiết kế chi tiết Cách 3](de-xuat-lien-ket-zalo-va-xu-ly-trung-ten.md), [Rà soát vấn đề tồn đọng](CrowFlow-RaSoat-TonDong.md).
 
 ---

@@ -299,7 +299,7 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/tasks \
 Viết src/app/api/tasks/[id]/route.ts với GET, PATCH, DELETE theo bảng API.
 id không phải số hoặc không tìm thấy thì 404.
 PATCH: chỉ lấy 6 trường title, assignee, deadline, status, progressNote, submissionUrl; bỏ mọi trường khác.
-Kiểm tra kiểu và giá trị hợp lệ (status thuộc 4 giá trị, assignee tồn tại, deadline đúng định dạng), rồi gọi checkPatch từ "../permissions" trước khi updateTask.
+Kiểm tra kiểu và giá trị hợp lệ (status thuộc 4 giá trị, assignee tồn tại, deadline đúng định dạng, có múi giờ và ở tương lai), rồi gọi checkPatch từ "../permissions" trước khi updateTask.
 DELETE: chỉ admin.
 ```
 
@@ -351,7 +351,7 @@ curl -i -X POST http://localhost:3000/api/zalo/webhook \
 - **Mong đợi:** Terminal 2 thấy `200`. Terminal 1 thấy dòng `[ZALO giả]`. Đổi mã bí mật thành sai thì thấy `403`.
 - **Sửa lỗi:** `Gửi lệnh [dán], nhận [dán], log máy chủ [dán]. Sửa webhook.`
 
-> **Setup Zalo ID (đã chọn Cách 3):** xem [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md) và [thiết kế chi tiết](de-xuat-lien-ket-zalo-va-xu-ly-trung-ten.md). **Đã triển khai code (chưa commit)** trong vùng Dũng: `src/lib/zalo/linkToken.ts` (ký/verify mã HMAC TTL 10 phút + `parseZaloLinkCommand`, test `linkToken.test.ts`) và `src/app/api/zalo/link/route.ts` (`POST` tạo mã cho chính phiên đăng nhập, `DELETE` hủy liên kết của mình / admin hủy hộ qua `?userId=`, test `route.test.ts`), dùng biến env mới `ZALO_LINK_SECRET` (để trống trong `.env.example`, giá trị thật chỉ ở `.env.local`/Vercel). Webhook hiện tại **không cần sửa**; đã mở khóa thêm `Store.setUserZaloId` + `mockStore` + `.env.example` (Dũng), `sheetStore.ts` (Kiên) và `handleChatMessage.ts` + `link.test.ts` (Duyên). Phần còn lại giao Huy (card web, Prompt 8 trong Tài liệu 2-Huy) và cấu hình production (`USE_MOCK=false`, `GOOGLE_*`, `SESSION_SECRET`, `ZALO_LINK_SECRET`).
+> **Setup Zalo ID (đã chọn Cách 3):** xem [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md) và [thiết kế chi tiết](de-xuat-lien-ket-zalo-va-xu-ly-trung-ten.md). **Đã triển khai code và merge qua PR #31** (merge commit `51d0944`) trong vùng Dũng: `src/lib/zalo/linkToken.ts` (ký/verify mã HMAC TTL 10 phút + `parseZaloLinkCommand`, test `linkToken.test.ts`) và `src/app/api/zalo/link/route.ts` (`POST` tạo mã cho chính phiên đăng nhập, `DELETE` hủy liên kết của mình / admin hủy hộ qua `?userId=`, test `route.test.ts`), dùng biến env mới `ZALO_LINK_SECRET` (để trống trong `.env.example`, giá trị thật chỉ ở `.env.local`/Vercel). Webhook hiện tại **không cần sửa**; đã mở khóa thêm `Store.setUserZaloId` + `mockStore` + `.env.example` (Dũng), `sheetStore.ts` (Kiên) và `handleChatMessage.ts` + `link.test.ts` (Duyên). Phần còn lại giao Huy (card web, Prompt 8 trong Tài liệu 2-Huy) và cấu hình production (`USE_MOCK=false`, `GOOGLE_*`, `SESSION_SECRET`, `ZALO_LINK_SECRET`).
 
 ### Prompt 6: Đưa lên mạng
 
