@@ -4,6 +4,9 @@
 !.env.example
 *.pem
 *.key
+# Khóa service account Google tải về máy (tuyệt đối không commit)
+test-sheet-api-*.json
+*service-account*.json
 
 # File hệ điều hành
 .DS_Store
