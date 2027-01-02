@@ -1,4 +1,5 @@
-import type { IncomingMessage } from "@/contracts/types";
+import assert from "node:assert/strict";
+import type { IncomingMessage, Store } from "@/contracts/types";
 import { handleChatMessage } from "@/lib/chat/handleChatMessage";
 import { mockStore } from "@/mocks/mockStore";
 
@@ -33,6 +34,90 @@ function printResult(result: ScenarioResult): void {
   console.log(`  Bot trả lời: ${result.reply}`);
   if (result.detail) {
     console.log(`  Chi tiết   : ${result.detail}`);
+  }
+}
+
+// Giả lập phản hồi Gemini để kiểm tra cả parse JSON và hội thoại, không gọi mạng.
+async function testAssigneeSelection(): Promise<void> {
+  const [admin, member] = await mockStore.listUsers();
+  const users = [
+    admin,
+    { ...member, username: "minh1", displayName: "Lê Minh" },
+    { ...member, id: 3, username: "minh2", displayName: "Lê Minh" },
+    { ...member, id: 4, username: "an", displayName: "Minh2" },
+  ];
+  const store: Store = { ...mockStore, listUsers: async () => users };
+  const initialCount = (await store.listTasks()).length;
+  const pending = () => store.getPending(ADMIN_ZALO_ID);
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY;
+  const deadline = "2099-01-08T20:00:00+07:00";
+  const send = (text: string) =>
+    handleChatMessage(makeMessage(ADMIN_ZALO_ID, "test-a0", text), store);
+
+  async function assign(assigneeName: string | null) {
+    const text = JSON.stringify({ title: "Làm poster", assigneeName, deadline });
+    globalThis.fetch = async () => Response.json({
+      candidates: [{ content: { parts: [{ text }] } }],
+    });
+    return send(`Giao ${assigneeName ?? ""} làm poster, hạn 20h ngày 08/01/2099`);
+  }
+
+  try {
+    process.env.GEMINI_API_KEY = "mock-only";
+    const ambiguous = await assign("LÊ   Minh".normalize("NFD"));
+    assert.match(ambiguous, /trùng tên/);
+    assert.match(ambiguous, /username: minh1/);
+    assert.match(ambiguous, /username: minh2/);
+    assert.match(ambiguous, /nhắn lại/);
+    assert.doesNotMatch(ambiguous, /việc cũ|@example.com|zalo-admin/);
+    assert.equal(await pending(), null);
+    assert.equal(await send("y"), "Không có việc nào đang chờ");
+
+    // Username thắng ngay cả khi trùng tên hiển thị của người khác.
+    for (const name of ["minh2", "@MINH2"]) {
+      assert.match(await assign(name), /Lê Minh \(@minh2\)/);
+      assert.equal((await pending())?.draft.assignee, "minh2");
+      await send("n");
+    }
+    await assign("Lê Minh");
+    await assign("@minh1");
+    assert.equal((await store.listTasks()).length, initialCount);
+    await send("y");
+    const tasks = await store.listTasks();
+    assert.equal(tasks.length, initialCount + 1);
+    assert.equal(tasks.at(-1)?.assignee, "minh1");
+
+    await assign("Dũng");
+    const old = await pending();
+    assert.equal(old?.draft.assignee, admin.username);
+    async function checkWarning(reply: string, reason: RegExp) {
+      assert.match(reply, reason);
+      assert.match(reply, /Gõ y sẽ tạo việc cũ, gõ n để hủy/);
+      assert.match(reply, /Làm poster.*20:00 08\/01\/2099/);
+      assert.deepEqual(await pending(), old);
+      assert.equal((await store.listTasks()).length, initialCount + 1);
+    }
+    await checkWarning(await assign("Lê Minh"), /trùng tên/);
+    await checkWarning(await assign("Min"), /Không tìm thấy/);
+    await checkWarning(await assign(null), /thiếu thông tin/);
+    await checkWarning(await send(" "), /thiếu thông tin/);
+    globalThis.fetch = async () => new Response(null, { status: 400 });
+    await checkWarning(await send("Giao việc mới"), /AI đang gặp sự cố/);
+    const otherChat = await handleChatMessage(
+      { ...makeMessage(ADMIN_ZALO_ID, "other", "Giao việc mới"), chatId: "other" },
+      store
+    );
+    assert.match(otherChat, /cuộc trò chuyện khác/);
+    assert.doesNotMatch(otherChat, /Làm poster/);
+    await send("n");
+    assert.equal(await pending(), null);
+    console.log("[PASS] A0: trùng tên, chọn username, xác nhận và bảo vệ bản chờ cũ");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+    await store.clearPending(ADMIN_ZALO_ID);
   }
 }
 
@@ -200,6 +285,8 @@ async function main(): Promise<void> {
       detail: `Số task: ${beforeTasks} -> ${afterTasks}, pending sau hủy: ${pendingAfterCancel ? "còn" : "đã xóa"}`,
     });
   }
+
+  await testAssigneeSelection();
 
   for (const result of results) {
     printResult(result);

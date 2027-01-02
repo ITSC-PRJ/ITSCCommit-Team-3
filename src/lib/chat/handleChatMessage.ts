@@ -210,8 +210,17 @@ export async function handleChatMessage(
     }
 
     // Bước 5: Còn lại -> gọi AI tách thông tin giao việc
+    // Pending thuộc người gửi, có thể đến từ cuộc trò chuyện khác.
+    function withPendingWarning(message: string): string {
+      if (!pending) return message;
+      const detail = pending.chatId === msg.chatId
+        ? ` ("${pending.draft.title}", hạn ${formatDeadlineVietnam(pending.draft.deadline)})`
+        : " ở cuộc trò chuyện khác";
+      return `${message}\nLưu ý: bạn còn một việc cũ đang chờ xác nhận${detail}. Gõ y sẽ tạo việc cũ, gõ n để hủy.`;
+    }
+
     if (!msg.text.trim()) {
-      return "Tin nhắn còn thiếu thông tin: nội dung công việc, người nhận việc, hạn hoàn thành hợp lệ. Bạn vui lòng nhắn lại đầy đủ nhé.";
+      return withPendingWarning("Tin nhắn còn thiếu thông tin: nội dung công việc, người nhận việc, hạn hoàn thành hợp lệ. Bạn vui lòng nhắn lại đầy đủ nhé.");
     }
 
     const nowIso = formatIsoHoChiMinh(new Date());
@@ -220,28 +229,42 @@ export async function handleChatMessage(
     // Bước 6: Xử lý khi AI lỗi hoặc thiếu thông tin
     if (!extracted.ok) {
       if (extracted.reason === "ai_error") {
-        return buildWebFallbackMessage("Xin lỗi, hệ thống AI đang gặp sự cố.");
+        return withPendingWarning(buildWebFallbackMessage("Xin lỗi, hệ thống AI đang gặp sự cố."));
       }
 
       const missingText = extracted.missing
         .map((field) => MISSING_FIELD_LABELS[field])
         .join(", ");
 
-      return `Tin nhắn còn thiếu thông tin: ${missingText}. Bạn vui lòng nhắn lại đầy đủ nhé.`;
+      return withPendingWarning(`Tin nhắn còn thiếu thông tin: ${missingText}. Bạn vui lòng nhắn lại đầy đủ nhé.`);
     }
 
-    // Bước 7: Tìm người nhận theo displayName (chuẩn hóa NFC, bỏ khoảng trắng thừa, không phân biệt hoa thường)
-    const targetName = normalizeDisplayName(extracted.draft.assigneeName);
-    const matchedUsers = users.filter(
-      (user) => normalizeDisplayName(user.displayName) === targetName
-    );
+    // Bước 7 (A0): ưu tiên username chính xác, sau đó mới xét tên hiển thị.
+    const name = extracted.draft.assigneeName;
+    const target = normalizeDisplayName(name).replace(/^@/, "").trim();
+    if (!target) return withPendingWarning("Bạn vui lòng nhắn lại đầy đủ tên người nhận việc nhé.");
+
+    const accounts = users.filter((user) => normalizeDisplayName(user.username) === target);
+    if (accounts.length > 1) {
+      return withPendingWarning(`Username "${target}" bị trùng trong danh sách. Chưa lưu việc. Hãy kiểm tra lại tab Users.`);
+    }
+    const matchedUsers = accounts.length === 1
+      ? accounts
+      : users.filter((user) => normalizeDisplayName(user.displayName) === target);
 
     if (matchedUsers.length === 0) {
-      return `Không tìm thấy thành viên "${extracted.draft.assigneeName}". Chưa lưu việc, bạn vui lòng kiểm tra lại tên và nhắn lại nhé.`;
+      return withPendingWarning(`Không tìm thấy thành viên "${name}". Chưa lưu việc, bạn vui lòng kiểm tra lại tên và nhắn lại nhé.`);
     }
 
     if (matchedUsers.length > 1) {
-      return `Có nhiều thành viên trùng tên "${extracted.draft.assigneeName}". Chưa lưu việc, bạn vui lòng kiểm tra lại danh sách hoặc tạo việc trên web nhé.`;
+      const candidates = matchedUsers.map(
+        (user, i) => `${i + 1}. ${user.displayName} — username: ${user.username}`
+      );
+      return withPendingWarning([
+        `Có nhiều thành viên trùng tên "${name}". Chưa lưu việc. Các ứng viên:`,
+        ...candidates,
+        "Hãy nhắn lại cả câu giao việc, thay tên bằng @username của người bạn chọn.",
+      ].join("\n"));
     }
 
     const assignee = matchedUsers[0];
@@ -260,7 +283,7 @@ export async function handleChatMessage(
     });
 
     const formattedDeadline = formatDeadlineVietnam(extracted.draft.deadline);
-    return `Giao "${extracted.draft.title}" cho ${assignee.displayName}, hạn ${formattedDeadline}. Trả lời y hoặc n.`;
+    return `Giao "${extracted.draft.title}" cho ${assignee.displayName} (@${assignee.username}), hạn ${formattedDeadline}. Trả lời y hoặc n.`;
   } catch {
     return buildWebFallbackMessage("Xin lỗi, đã có lỗi xảy ra khi xử lý tin nhắn.");
   }
