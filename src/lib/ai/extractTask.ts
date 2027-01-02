@@ -20,6 +20,7 @@ Luật:
 - Nếu tin nhắn có nhiều hơn một việc, chỉ tách đúng việc đầu tiên.
 - title: việc cần làm, ngắn gọn, giữ nguyên tiếng Việt có dấu (có thể hiểu viết tắt, thiếu dấu, sai chính tả nhẹ).
 - assigneeName: tên một người được giao, đúng như trong tin (có thể viết thường hoặc thiếu dấu). Bỏ qua phần @mention gọi bot ở đầu hoặc cuối tin; tên người nhận thường đứng ở đầu tin, ngay sau @mention của bot, hoặc sau từ giao/nhờ (không hiểu nhầm tên người viết thiếu dấu ở đầu câu thành đại từ nhân xưng).
+- Nếu người nhận là username hoặc @username, giữ nguyên cả chữ số, dấu chấm, gạch dưới và ký tự @ nếu có. Ví dụ "Giao @minh2 làm slide" có assigneeName là "@minh2".
 - deadline: dạng YYYY-MM-DDTHH:mm:00+07:00.
 - Hiểu cách viết tắt thời gian phổ biến tiếng Việt (như t2-t7, cn, hnay, mai, trc, dl, 20h, 8h tối, 12h trưa).
 - "thứ Sáu" (hoặc "t6") là thứ Sáu gần nhất còn ở tương lai.
