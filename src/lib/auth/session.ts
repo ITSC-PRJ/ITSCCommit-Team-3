@@ -12,10 +12,7 @@ function getSessionSecretKey(): Uint8Array {
     return new TextEncoder().encode(secret);
   }
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.USE_MOCK !== "true"
-  ) {
+  if (process.env.NODE_ENV === "production") {
     throw new Error(
       "Thiếu biến môi trường SESSION_SECRET. Hãy cấu hình trên Vercel hoặc trong .env.local."
     );
