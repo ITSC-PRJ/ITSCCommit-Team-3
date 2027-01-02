@@ -28,23 +28,25 @@ Bạn giữ **kho dữ liệu và chìa khóa cửa** của CrowFlow:
 
 ## 2. Checklist (21 giờ)
 
+> **Cập nhật tiến độ (02/01/2027):** Đã hoàn thành và merge 3 PR cốt lõi: **PR #9** (`sheetStore.ts` + `sheetStore.test.ts`), **PR #10** (`session.ts` + 5 API `/api/auth/*` + `auth.test.ts`), **PR #23** (`apps-script/Code.gs`), và đã bỏ fallback `SESSION_SECRET` ở môi trường `production` trong `src/lib/auth/session.ts`.
+
 ### Tuần 1 (28/12 – 3/1): 8 giờ
-- [ ] (3h) Cài máy, tạo Sheet và service account (Tài liệu 1: g1, g3, g4)
-- [ ] (3h) `sheetStore` (Prompt 1, 2)
-- [ ] (2h) Đăng ký, đăng nhập (Prompt 3)
+- [x] (3h) Tạo Google Sheet 3 tab (`Users`, `Tasks`, `Pending`), chuẩn hóa cột theo mục `d5` và chuẩn bị Service Account (Tài liệu 1: g1, g3, g4)
+- [x] (3h) `sheetStore` (Prompt 1, 2) — đã merge ở PR #9 (`src/lib/sheets/sheetStore.ts`, `sheetStore.test.ts`)
+- [x] (2h) Đăng ký, đăng nhập (Prompt 3) — đã merge ở PR #10 (`src/app/api/auth/register`, `login`, `logout`)
 
 Tuần này nặng hơn các bạn khác 1 giờ, vì M1 cần đăng nhập được.
 
 ### Tuần 2 (4/1 – 10/1): 6 giờ
-- [ ] (2h) Phiên đăng nhập, danh sách người dùng (Prompt 4)
-- [ ] (1h) Cấp quyền Sheet, tạo Admin (mục 6)
-- [ ] (2h) Apps Script (mục 7)
+- [x] (2h) Phiên đăng nhập, danh sách người dùng (Prompt 4) — đã merge ở PR #10 (`src/lib/auth/session.ts`, `/api/auth/me`, `/api/auth/users`); đã bỏ fallback `SESSION_SECRET` ở production
+- [ ] (1h) Cấp quyền Sheet (Bị hạn chế), gửi 3 biến Google Sheets + `SESSION_SECRET` cho nhóm, tạo Admin thật (mục 6)
+- [x] (2h) Apps Script (mục 7) — đã merge ở PR #23 (`apps-script/Code.gs`)
 - [ ] (1h) Ghép M2
 
 ### Tuần 3 (11/1 – 17/1): 7 giờ
-- [ ] (2h) Test email và nhắc hạn
-- [ ] (1h) Sửa lỗi
-- [ ] (2h) Review phần của Duyên
+- [ ] (2h) Dán `apps-script/Code.gs` vào Sheet thật, bật Trigger 5 phút và test email / nhắc hạn
+- [ ] (1h) Sửa lỗi (nếu có khi ghép thật)
+- [ ] (2h) Review & bấm Approve phần của Duyên
 - [ ] (2h) Test M3
 
 ---
