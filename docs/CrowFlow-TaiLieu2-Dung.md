@@ -42,7 +42,7 @@ Bạn làm **đường ống ở giữa**:
 - [x] (1h) API chi tiết, sửa, xóa (Prompt 3)
 - [x] (1h) Gửi tin Zalo (Prompt 4)
 - [x] (2h) Webhook (Prompt 5)
-- [ ] (1h) Đưa lên Vercel, gắn webhook (Prompt 6) — đã deploy Vercel; cần chạy lại `setWebhook` tới domain chính thức
+- [ ] (1h) Đưa lên Vercel, gắn webhook (Prompt 6) — webhook đã trỏ `https://crowflow.vercel.app/api/zalo/webhook`; đã đặt `SESSION_SECRET` + `ZALO_LINK_SECRET` trên Vercel; còn thiếu 3 biến `GOOGLE_*` từ Kiên và chờ redeploy bản `main` mới nhất
 - [ ] (2h) Ghép M2
 
 ### Tuần 3 (11/1 – 17/1): 7 giờ

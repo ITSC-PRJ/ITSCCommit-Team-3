@@ -2,7 +2,7 @@
 
 > **Người soạn:** Dũng (phần backend/bot Zalo)  
 > **Ngày soạn:** 30/12/2026  
-> **Trạng thái:** **Đề xuất thiết kế gốc ngày 30/12/2026. Cập nhật 31/12/2026:** phần backend Cách 3 (D1–D4, D7, D8 phần nhận diện member, D10) đã được triển khai và merge qua PR #31 (merge commit `51d0944`); Mục 5–9 bổ sung phần còn lại (D5 UI card Zalo, D6 xử lý trùng tên, D9 nối API UI) để trưởng nhóm chốt và phân công.  
+> **Trạng thái:** **Đề xuất thiết kế gốc ngày 30/12/2026. Cập nhật 03/01/2027:** backend Cách 3 đã merge qua PR #31 (`51d0944`); tài liệu + rà soát CI/test đã merge qua PR #33 (`397fedd`); card “Liên kết Zalo” trong `/settings` đã merge qua PR #34; bỏ fallback `SESSION_SECRET` ở production đã merge qua PR #35 (và Dũng đã đặt `SESSION_SECRET` + `ZALO_LINK_SECRET` trên Vercel Production); xử lý trùng tên **A0** đã merge qua PR #37. Còn lại: D9 (nối API thật tổng thể cho UI), phương án A (link web chọn người nếu còn thời gian) và cấu hình 3 biến Google Sheets trên Vercel để test thật.  
 > **Cách dùng file này:** Trưởng nhóm đọc **Mục 0 (bảng chốt quyết định)** trước, ghi đè trực tiếp vào cột **“Trưởng nhóm chốt”** và các ô `【Chốt: ...】` ở từng mục, chỉnh sửa/bổ sung phần còn thiếu rồi gửi lại nhóm hoặc tách thành GitHub Issue. Các dữ kiện ở Mục 2 đã được đối chiếu trực tiếp với code hiện có trong repo.
 >
 > **So sánh 3 phương án & quyết định chọn Cách 3:** xem [CrowFlow-ZaloId-Setup.md](CrowFlow-ZaloId-Setup.md).
@@ -591,12 +591,12 @@ Chi tiết nếu chọn **A**:
 |---|---|---|---|
 | **PR 0** | Chốt thiết kế Cách 3 + mở khóa tối thiểu `Store`/mock/env | Trưởng nhóm + Dũng | Đã chốt, đã triển khai trong PR #31 |
 | **PR 1** | `Store.setUserZaloId` + `mockStore` + `sheetStore` + `linkToken.ts` + `/api/zalo/link` + `handleChatMessage` xử lý `link` + test | Dũng + Kiên + Duyên (gộp trong PR #31, đã review/merge) | **Đã merge** (`51d0944`) |
-| **PR 2** | Hoàn thiện tài liệu đề xuất (Mục 5–9), cập nhật trạng thái “đã merge”, sửa lỗi chính tả | Dũng | Đang làm / cần trưởng nhóm duyệt Mục 5 |
-| **PR 3** | Đưa unit test `.ts` vào `npm test`/CI, bổ sung smoke test `ZALO_LINK_SECRET`, sửa `parseZaloLinkCommand`, log `sendZaloMessage`, `mockStore.findUserByLogin`, `PATCH` deadline quá khứ + test hồi quy | Dũng | Đang làm trên nhánh `fix/dung-ra-soat-ci` |
-| **PR 4** | Xử lý trùng tên **A0** trong `handleChatMessage` (ưu tiên `username`, liệt kê ứng viên, cảnh báo `Pending` cũ) + cập nhật `link.test.ts`/`chat.test.ts` | Duyên (Dũng review) | Chờ chốt D6 |
-| **PR 5** | Card “Liên kết Zalo” trong `/settings` (D5-B, Prompt 8) + test tay 3 trạng thái UI | Huy (Dũng review) | Chờ Huy làm |
+| **PR 2** | Hoàn thiện tài liệu đề xuất (Mục 5–9), cập nhật trạng thái “đã merge”, sửa lỗi chính tả | Dũng | **Đã merge** qua PR #33 (`397fedd`) |
+| **PR 3** | Đưa unit test `.ts` vào `npm test`/CI, bổ sung smoke test `ZALO_LINK_SECRET`, sửa `parseZaloLinkCommand`, log `sendZaloMessage`, `mockStore.findUserByLogin`, `PATCH` deadline quá khứ + test hồi quy | Dũng | **Đã merge** qua PR #33 (`397fedd`) |
+| **PR 4** | Xử lý trùng tên **A0** trong `handleChatMessage` (ưu tiên `username`, liệt kê ứng viên, cảnh báo `Pending` cũ) + cập nhật `link.test.ts`/`chat.test.ts` | Duyên (Dũng review) | **Đã merge** qua PR #37 (`64ea1b7`); phương án A chưa làm |
+| **PR 5** | Card “Liên kết Zalo” trong `/settings` (D5-B, Prompt 8) + test tay 3 trạng thái UI | Huy (Dũng review) | **Đã merge** qua PR #34 (`377da29`) |
 | **PR 6** | Nếu chọn A: draft token + endpoint verify (Dũng) + trang `confirm-assignee` (Huy) + nhánh trả link trong chat (Duyên) | Dũng + Huy + Duyên | Chỉ làm sau A0 nếu còn thời gian |
-| **PR 7** | Bảo mật production: đặt `SESSION_SECRET` thật trên Vercel; Kiên bỏ fallback secret khi `NODE_ENV=production` (kể cả `USE_MOCK=true`) | Dũng (Vercel) + Kiên (code) | Chờ làm |
+| **PR 7** | Bảo mật production: đặt `SESSION_SECRET` thật trên Vercel; Kiên bỏ fallback secret khi `NODE_ENV=production` (kể cả `USE_MOCK=true`) | Dũng (Vercel) + Kiên (code) | **Đã xong:** Kiên merge PR #35 (`01ec807`); Dũng đã đặt `SESSION_SECRET` trên Vercel Production |
 | **PR 8** | Nối API thật tổng thể cho UI (D5-A/D9), đổi `USE_MOCK=false`/`NEXT_PUBLIC_UI_MOCK=false` trên Vercel sau khi test | Huy + Dũng | Tách Issue riêng |
 | **Kiểm chứng thật** | Gắn webhook domain Vercel chính thức, test bot trong chat riêng + nhóm thật, ghi lại payload gửi Duyên; test Google Sheet thật (`setUserZaloId`) | Dũng + Kiên + Duyên | Thủ công, sau khi có đủ env |
 
@@ -622,12 +622,12 @@ Quy ước khi mở PR: không push thẳng `main`; tiêu đề `feat:`/`fix:`/`
 | 10 | Người lạ chưa liên kết | Câu chứa `chưa được cấp quyền` + `ID Zalo của bạn: <id>` + hướng dẫn lấy mã; không tạo `Pending` | `handleChatMessage`; `chat.test.ts` kịch bản (a) |
 | 11 | Member đã liên kết gửi lệnh giao việc | Bot chào đúng tên + `username`, nói chỉ admin mới giao việc; không tạo task/`Pending` | `handleChatMessage`; `link.test.ts` PASS 3 |
 | 12 | Admin liên kết Zalo mới rồi giao việc | Nhận diện admin theo `zalo_id`, luồng `y/n` hoạt động ngay | `link.test.ts` PASS 2 |
-| 13 | Trùng `displayName` khi giao việc | Không lưu task/`Pending`; liệt kê ứng viên kèm `username`; cảnh báo `Pending` cũ nếu có | Mục 5.3; PR Duyên (chưa triển khai) |
-| 14 | Không tìm thấy người nhận / AI lỗi / thiếu trường khi đang có `Pending` cũ | Trả thông báo lỗi/thiếu + cảnh báo `Pending` cũ để không gõ `y` nhầm | Mục 5.3; PR Duyên |
+| 13 | Trùng `displayName` khi giao việc | Không lưu task/`Pending`; liệt kê ứng viên kèm `username`; cảnh báo `Pending` cũ nếu có | Mục 5.3; đã triển khai PR #37 |
+| 14 | Không tìm thấy người nhận / AI lỗi / thiếu trường khi đang có `Pending` cũ | Trả thông báo lỗi/thiếu + cảnh báo `Pending` cũ để không gõ `y` nhầm | Mục 5.3; đã triển khai PR #37 |
 | 15 | Đăng nhập mock/Sheet khác hoa-thường (`DUNG`, email viết hoa) | Tìm đúng user như `sheetStore` | `mockStore.findUserByLogin`; `src/mocks/mockStore.test.ts` |
 | 16 | `PATCH /api/tasks/[id]` đặt deadline quá khứ | `400 BAD_REQUEST`, task không đổi | `src/app/api/tasks/[id]/route.test.ts` |
 | 17 | Thiếu `ZALO_BOT_TOKEN` khi gửi tin giả | Log chỉ `chatId` + số ký tự, không log nội dung/tin nhắn | `src/lib/zalo/sendMessage.test.ts` |
-| 18 | Production thiếu `SESSION_SECRET` (kể cả khi còn `USE_MOCK=true`) | **Phải chặn tuyệt đối**, không dùng secret fallback hardcode | Đề xuất sửa `src/lib/auth/session.ts` (Kiên) + đặt env Vercel |
+| 18 | Production thiếu `SESSION_SECRET` (kể cả khi còn `USE_MOCK=true`) | **Phải chặn tuyệt đối**, không dùng secret fallback hardcode | Đã sửa PR #35 + đặt `SESSION_SECRET` thật trên Vercel |
 | 19 | Production còn `USE_MOCK=true` | Dữ liệu RAM tách rời giữa các instance serverless → không dùng để demo liên kết thật lâu dài | Đặt `USE_MOCK=false` + Google Sheets thật khi demo chính thức |
 | 20 | Mã liên kết bị lộ trước lần dùng đầu (gửi vào nhóm) | Trong TTL 10 phút người khác có thể gửi mã từ Zalo họ; giảm thiểu bằng cảnh báo chat riêng + chặn ghi đè + nút hủy trên web | Mục 4.4 |
 
@@ -700,8 +700,8 @@ USE_MOCK=true GEMINI_API_KEY="" npx tsx src/lib/auth/auth.test.ts
 | D2 | Cách 3: web lấy mã HMAC → chat `link <mã>` → bot ghi `zalo_id` | Đã áp dụng trong PR #31 | …… | …… |
 | D3 | `Store.setUserZaloId(userId, zaloId): Promise<User \| null>` | Đã thêm + mock + sheet + test | …… | …… |
 | D4 | `ZALO_LINK_SECRET`, TTL 10 phút | Đã thêm `.env.example`, code, test | …… | …… |
-| D5 | UI dùng cookie phiên thật: D5-B chạy trước, D5-A lâu dài | Backend xong; card UI chờ Huy (Prompt 8) | …… | …… |
-| D6 | Trùng tên: A0 trước, A sau | **Chờ chốt và triển khai** (Mục 5) | …… | …… |
+| D5 | UI dùng cookie phiên thật: D5-B chạy trước, D5-A lâu dài | Backend xong (PR #31); card UI đã merge (PR #34); D5-A nối API tổng thể chưa làm | …… | …… |
+| D6 | Trùng tên: A0 trước, A sau | **A0 đã triển khai** (PR #37); phương án A chưa làm | …… | …… |
 | D7 | Helper ký/verify/parse đặt ở `src/lib/zalo/linkToken.ts` | Đã tạo + test, Duyên import trong chat | …… | …… |
 | D8 | Member được nhận diện, chưa thêm quyền giao việc | Đã áp dụng trong `handleChatMessage` | …… | …… |
 | D9 | Tách Issue riêng cho việc nối API UI tổng thể | Chưa làm; ghi nhận Issue riêng | …… | …… |
@@ -711,15 +711,15 @@ USE_MOCK=true GEMINI_API_KEY="" npx tsx src/lib/auth/auth.test.ts
 
 | Việc | Người làm | Người review | Hạn / Ghi chú |
 |---|---|---|---|
-| Hoàn thiện tài liệu đề xuất + cập nhật trạng thái sau PR #31 | Dũng | Trưởng nhóm | File này |
-| Sửa `parseZaloLinkCommand`, log `sendZaloMessage`, `mockStore.findUserByLogin`, `PATCH` deadline + test CI | Dũng | Huy | Nhánh `fix/dung-ra-soat-ci` |
-| Đưa unit test vào `npm test`/CI (đã làm) + xác nhận CI xanh | Dũng | Cả nhóm | Khi mở PR |
-| Bỏ fallback `SESSION_SECRET` ở production | Kiên | Dũng | `src/lib/auth/session.ts` |
-| Đặt env Vercel (`SESSION_SECRET`, `ZALO_LINK_SECRET`, `USE_MOCK=false`, …) + Redeploy | Dũng (người có quyền Vercel) | Trưởng nhóm | **Cần user/trưởng nhóm cung cấp/thao tác nếu agent không có quyền Vercel** |
-| Card “Liên kết Zalo” trong `/settings` (D5-B) | Huy | Dũng | Theo Prompt 8 Tài liệu 2-Huy |
-| Xử lý trùng tên A0 + cảnh báo `Pending` cũ | Duyên | Dũng | Sau khi chốt D6 |
+| Hoàn thiện tài liệu đề xuất + cập nhật trạng thái sau PR #31 | Dũng | Trưởng nhóm | Đã merge PR #33 |
+| Sửa `parseZaloLinkCommand`, log `sendZaloMessage`, `mockStore.findUserByLogin`, `PATCH` deadline + test CI | Dũng | Huy | Đã merge PR #33 |
+| Đưa unit test vào `npm test`/CI (đã làm) + xác nhận CI xanh | Dũng | Cả nhóm | Đã xong (PR #33, CI xanh) |
+| Bỏ fallback `SESSION_SECRET` ở production | Kiên | Dũng | Đã merge PR #35 |
+| Đặt env Vercel (`SESSION_SECRET`, `ZALO_LINK_SECRET`, `USE_MOCK=false`, …) + Redeploy | Dũng (người có quyền Vercel) | Trưởng nhóm | Đã đặt `SESSION_SECRET` + `ZALO_LINK_SECRET` trên Vercel Production; còn thiếu 3 biến `GOOGLE_*` từ Kiên để login/Sheet chạy thật |
+| Card “Liên kết Zalo” trong `/settings` (D5-B) | Huy | Dũng | Đã merge PR #34 |
+| Xử lý trùng tên A0 + cảnh báo `Pending` cũ | Duyên | Dũng | Đã merge PR #37 |
 | (Nếu chọn A) token draft + endpoint verify + trang chọn người | Dũng + Huy + Duyên | Cả nhóm | Sau A0 |
-| Gắn lại webhook domain Vercel chính thức + test bot thật + gửi payload cho Duyên | Dũng | Duyên | Cần Zalo bot token thật (không dán vào chat) |
+| Gắn lại webhook domain Vercel chính thức + test bot thật + gửi payload cho Duyên | Dũng | Duyên | Webhook đã trỏ `https://crowflow.vercel.app/api/zalo/webhook`; chờ đủ env `GOOGLE_*` trên Vercel để test thật |
 | Review chéo PR của nhau, cập nhật tiến độ/Issue | Cả nhóm | Trưởng nhóm | Trước khi báo cáo BTC/mentor |
 
 ### 9.3. Chữ ký phê duyệt
