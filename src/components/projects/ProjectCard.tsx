@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, ArrowUpRight } from 'lucide-react';
+import { CalendarClock, ArrowUpRight, Check } from 'lucide-react';
 import type { Project, Task } from '@/components/crowflow/types';
 import {
   calculateProjectProgress,
@@ -17,9 +17,20 @@ interface ProjectCardProps {
   tasks: Task[];
   href?: string;
   index?: number;
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: (projectId: string) => void;
 }
 
-export function ProjectCard({ project, tasks, href, index = 0 }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  tasks,
+  href,
+  index = 0,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
+}: ProjectCardProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
     setNowMs(Date.now());
@@ -53,31 +64,64 @@ export function ProjectCard({ project, tasks, href, index = 0 }: ProjectCardProp
         className={cn(
           'relative z-10 soft-card rounded-[22px] p-5 flex flex-col h-full',
           tintClass,
-          'transition-[border-color,background-color,transform] duration-150 ease-calm',
-          'hover:border-[var(--accent-border)] hover:-translate-y-0.5 active:scale-[0.98]',
+          'transition-[border-color,background-color,transform,box-shadow] duration-150 ease-calm',
+          selectable && selected
+            ? 'border-[#dc2626]/55 dark:border-[#e5484d]/60 ring-2 ring-[#dc2626]/20 dark:ring-[#e5484d]/20'
+            : selectable
+            ? 'hover:border-[#dc2626]/40 dark:hover:border-[#e5484d]/45 hover:-translate-y-0.5 active:scale-[0.98]'
+            : 'hover:border-[var(--accent-border)] hover:-translate-y-0.5 active:scale-[0.98]',
           'focus-within:ring-2 focus-within:ring-accent'
         )}
       >
         {/* Top Row: Code & Status */}
         <div className="flex items-center justify-between gap-2">
-          <ProjectCodeChip code={project.code} className="relative z-10" />
+          <ProjectCodeChip
+            code={project.code}
+            className={cn('relative z-10', selectable && 'pointer-events-none')}
+          />
           <ProjectStatusBadge status={project.status} overdue={isOverdue} />
         </div>
 
         {/* Title only (description appears inside the project detail page) */}
         <div className="mt-4 flex-1">
-          <h2 className="text-base font-medium leading-snug text-ink-primary flex items-start justify-between gap-2">
-            <Link
-              href={href ?? `/projects/${project.id}`}
-              className="min-w-0 break-words after:absolute after:inset-0 after:z-0 after:rounded-[22px] focus-visible:outline-none"
-            >
-              {project.name}
-            </Link>
-            <ArrowUpRight
-              className="h-4 w-4 shrink-0 mt-1 text-ink-muted transition-[transform,color] duration-150 ease-calm group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
+          <h2 className="text-base font-medium leading-snug text-pretty text-ink-primary flex items-start justify-between gap-2">
+            {selectable ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={Boolean(selected)}
+                onClick={() => onToggleSelect?.(project.id)}
+                className="text-left min-w-0 break-words after:absolute after:inset-0 after:z-0 after:rounded-[22px] focus-visible:outline-none cursor-pointer"
+              >
+                {project.name}
+              </button>
+            ) : (
+              <Link
+                href={href ?? `/projects/${project.id}`}
+                className="min-w-0 break-words after:absolute after:inset-0 after:z-0 after:rounded-[22px] focus-visible:outline-none"
+              >
+                {project.name}
+              </Link>
+            )}
+            {selectable ? (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-150',
+                  selected
+                    ? 'border-[#dc2626] bg-[#dc2626] dark:border-[#e5484d] dark:bg-[#e5484d] text-white'
+                    : 'border-[var(--border-strong)] bg-raised text-transparent group-hover:border-[#dc2626]/55 dark:group-hover:border-[#e5484d]/55'
+                )}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+              </span>
+            ) : (
+              <ArrowUpRight
+                className="h-4 w-4 shrink-0 mt-1 text-ink-muted transition-[transform,color] duration-150 ease-calm group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            )}
           </h2>
         </div>
 

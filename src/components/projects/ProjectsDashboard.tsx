@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Plus,
@@ -12,6 +13,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Trash2,
+  Link2,
+  Check,
 } from 'lucide-react';
 import { useAppStore } from '@/components/crowflow/store';
 import {
@@ -19,6 +22,7 @@ import {
   isTaskCompletedAndExpired,
   sortProjects,
   stripVietnameseTones,
+  summarizeActiveProjectsWarning,
   toDateKey,
 } from '@/components/crowflow/utils';
 import { Button } from '@/components/ui/CrowButton';
@@ -188,15 +192,16 @@ function StatFilterGrid({
   );
 
   return (
-    <div ref={containerRef} className="relative grid grid-cols-2 gap-2.5 flex-1 select-none">
+    <div ref={containerRef} className="relative grid grid-cols-2 gap-2 flex-1 select-none">
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-[1] rounded-2xl border border-[var(--accent-border)] bg-accent-soft"
+        className="pointer-events-none absolute top-0 left-0 z-[1] rounded-xl border border-[var(--accent-border)] bg-accent-soft dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
         style={{ opacity: 0 }}
       />
       {stats.map((stat, idx) => {
         const selected = effectiveTab === stat.id;
+        const isOverdueAlert = stat.id === 'overdue' && stat.count > 0;
         const Icon = stat.Icon;
         return (
           <button
@@ -215,32 +220,50 @@ function StatFilterGrid({
               onSelect(stat.id, stat.href);
             }}
             className={cn(
-              'group relative flex min-h-14 items-center justify-between gap-1.5 rounded-2xl border px-3 py-2.5 text-left select-none',
-              'transition-[color,transform,border-color,background-color] duration-200 ease-calm',
+              'group relative flex min-h-14 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left select-none',
+              'transition-[color,transform,border-color,background-color] duration-150 ease-calm',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
               mode === 'dashboard' &&
-                'cursor-pointer hover:border-[var(--border-strong)] hover:bg-raised/60 active:scale-[0.98]',
+                'cursor-pointer hover:border-[var(--border-strong)] active:scale-[0.98]',
               selected
-                ? 'border-transparent bg-transparent text-accent hover:border-transparent hover:bg-transparent'
-                : 'border-hairline bg-raised/40 text-ink-primary'
+                ? 'border-transparent bg-transparent hover:border-transparent'
+                : 'border-transparent bg-raised text-ink-primary'
             )}
           >
-            <span className="relative z-[2] flex items-center gap-1.5 min-w-0">
+            <span className="relative z-[2] flex min-w-0 items-center gap-2">
               <Icon
                 className={cn(
-                  'h-3.5 w-3.5 shrink-0 transition-colors duration-200',
-                  selected ? 'text-accent' : 'text-ink-muted group-hover:text-ink-primary'
+                  'h-4 w-4 shrink-0 transition-colors duration-150',
+                  selected
+                    ? 'text-accent'
+                    : isOverdueAlert
+                    ? 'text-[#dc2626] dark:text-[#f29598]'
+                    : 'text-ink-muted/75 group-hover:text-ink-secondary'
                 )}
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <span className="whitespace-nowrap text-xs font-medium">
+              <span
+                className={cn(
+                  'truncate whitespace-nowrap text-xs font-medium leading-none transition-colors duration-150',
+                  selected
+                    ? 'text-ink-primary'
+                    : 'text-ink-secondary group-hover:text-ink-primary'
+                )}
+              >
                 {stat.label}
               </span>
             </span>
             <span
               className={cn(
-                'relative z-[2] font-mono text-xs font-medium tabular-nums shrink-0 transition-colors duration-200',
-                selected ? 'text-accent' : 'text-ink-secondary'
+                'relative z-[2] shrink-0 font-mono text-lg font-medium leading-none tabular-nums transition-colors duration-150',
+                selected
+                  ? 'text-accent'
+                  : isOverdueAlert
+                  ? 'text-[#dc2626] dark:text-[#f29598]'
+                  : stat.count > 0
+                  ? 'text-ink-primary'
+                  : 'text-ink-muted'
               )}
             >
               {stat.count}
@@ -262,8 +285,10 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
   const {
     visibleProjects: projects,
     tasks: allTasks,
+    reports,
     currentUser,
     isAdmin,
+    deleteProjects,
     purgeExpiredCompletedTasks,
   } = useAppStore();
 
@@ -290,8 +315,31 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [purgeOpen, setPurgeOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState(false);
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [urlReady, setUrlReady] = useState(false);
+
+  useEffect(() => {
+    if (!isAdmin || activeTab === 'messages' || projects.length === 0) {
+      setDeleteMode(false);
+      setSelectedProjectIds([]);
+      setDeleteModalOpen(false);
+    }
+  }, [isAdmin, activeTab, projects.length]);
+
+  useEffect(() => {
+    if (!deleteMode || deleteModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDeleteMode(false);
+        setSelectedProjectIds([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteMode, deleteModalOpen]);
 
   useEffect(() => {
     setNowMs(Date.now());
@@ -450,6 +498,94 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
     setDateFilter({ mode: dateFilter.mode, start: null, end: null, preset: null });
   };
 
+  const selectedProjects = useMemo(() => {
+    const idSet = new Set(selectedProjectIds);
+    return projects.filter((p) => idSet.has(p.id));
+  }, [projects, selectedProjectIds]);
+
+  const deleteWarning = useMemo(
+    () => summarizeActiveProjectsWarning(selectedProjects, allTasks),
+    [selectedProjects, allTasks]
+  );
+
+  const selectedReportsCount = useMemo(() => {
+    const idSet = new Set(selectedProjects.map((p) => p.id));
+    return reports.filter((r) => idSet.has(r.projectId)).length;
+  }, [reports, selectedProjects]);
+
+  const activeSelectedProjectItems = useMemo(() => {
+    const tasksByProject = new Map<string, { assigned: number; working: number }>();
+    for (const task of allTasks) {
+      if (task.status !== 'Đã giao' && task.status !== 'Đang làm') continue;
+      const entry = tasksByProject.get(task.projectId) ?? { assigned: 0, working: 0 };
+      if (task.status === 'Đã giao') entry.assigned += 1;
+      else entry.working += 1;
+      tasksByProject.set(task.projectId, entry);
+    }
+
+    return selectedProjects
+      .filter((p) => {
+        const countsForProj = tasksByProject.get(p.id);
+        return (
+          p.status === 'in_progress' ||
+          Boolean(countsForProj && (countsForProj.assigned > 0 || countsForProj.working > 0))
+        );
+      })
+      .map((p) => {
+        const countsForProj = tasksByProject.get(p.id) ?? { assigned: 0, working: 0 };
+        const parts: string[] = [];
+        if (countsForProj.assigned > 0) parts.push(`${countsForProj.assigned} Đã giao`);
+        if (countsForProj.working > 0) parts.push(`${countsForProj.working} Đang làm`);
+
+        let statusLabel: string;
+        if (p.status === 'in_progress') {
+          statusLabel = parts.length > 0 ? `Đang làm · ${parts.join(', ')}` : 'Đang làm';
+        } else {
+          statusLabel = `Còn ${parts.join(', ')}`;
+        }
+
+        return {
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          statusLabel,
+        };
+      });
+  }, [selectedProjects, allTasks]);
+
+  const handleRemoveFromDeleteSelection = (projectId: string) => {
+    const next = selectedProjectIds.filter((id) => id !== projectId);
+    setSelectedProjectIds(next);
+    if (next.length === 0) {
+      setDeleteModalOpen(false);
+    }
+  };
+
+  const allFilteredSelected =
+    filteredProjects.length > 0 &&
+    filteredProjects.every((p) => selectedProjectIds.includes(p.id));
+
+  const toggleProjectSelection = (projectId: string) => {
+    setSelectedProjectIds((prev) =>
+      prev.includes(projectId) ? prev.filter((id) => id !== projectId) : [...prev, projectId]
+    );
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const filteredIds = filteredProjects.map((p) => p.id);
+    if (allFilteredSelected) {
+      const drop = new Set(filteredIds);
+      setSelectedProjectIds((prev) => prev.filter((id) => !drop.has(id)));
+    } else {
+      setSelectedProjectIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+    }
+  };
+
+  const exitDeleteMode = () => {
+    setDeleteMode(false);
+    setSelectedProjectIds([]);
+  };
+
   return (
     <div className="space-y-6 animate-fade-up">
       {activeTab === 'messages' ? (
@@ -464,7 +600,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
       ) : (
         /* Bento Hero: Left Planner Date & 7-Day Strip | Right Progress Ring & Stat Filters */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <section className="planner-hero-card relative overflow-hidden lg:col-span-8 rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <section className="planner-hero-card relative overflow-hidden lg:col-span-8 rounded-3xl p-5 flex flex-col justify-between gap-4">
             {/* Cosmic ambient layer strictly behind text & buttons */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
               <div
@@ -685,20 +821,80 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
             </div>
 
             {/* 7-day interactive strip (toggles single-day deadline filter) */}
-            <WeekDayStrip
-              days={weekDays}
-              dateFilter={dateFilter}
-              onSelectDay={(dayKey, isSelected) => {
-                if (isSelected) {
-                  setDateFilter({ mode: 'single', start: null, end: null, preset: null });
-                } else {
-                  setDateFilter({ mode: 'single', start: dayKey, end: null, preset: null });
-                }
-              }}
-            />
+            <div className="relative z-10 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--hero-muted)]">
+                <span>Lịch tuần này</span>
+                {dateFilter.mode === 'single' && dateFilter.start && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDateFilter({ mode: 'single', start: null, end: null, preset: null })
+                    }
+                    className="rounded text-[var(--hero-fg)] underline underline-offset-4 hover:opacity-85 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    Bỏ lọc ngày
+                  </button>
+                )}
+              </div>
+
+              <WeekDayStrip
+                days={weekDays}
+                dateFilter={dateFilter}
+                onSelectDay={(dayKey, isSelected) => {
+                  if (isSelected) {
+                    setDateFilter({ mode: 'single', start: null, end: null, preset: null });
+                  } else {
+                    setDateFilter({ mode: 'single', start: dayKey, end: null, preset: null });
+                  }
+                }}
+              />
+            </div>
           </section>
 
-          <section className="soft-card lg:col-span-4 rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+          <section className="soft-card lg:col-span-4 rounded-3xl p-4 flex flex-col justify-between gap-3">
+            {/* Compact Utility Header */}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-medium text-ink-muted">Tổng quan</h2>
+              {currentUser && (
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/settings#zalo-link-section"
+                    className="inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-lg border border-hairline bg-raised px-3 text-xs font-medium text-ink-secondary transition-[background-color,border-color,color,transform] duration-150 ease-calm hover:border-[var(--accent-border)] hover:bg-accent-soft hover:text-accent active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                    Liên kết Zalo
+                  </Link>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      disabled={!deleteMode && projects.length === 0}
+                      aria-label={deleteMode ? 'Thoát chế độ chọn xóa dự án' : 'Chọn dự án để xóa'}
+                      aria-pressed={deleteMode}
+                      title={deleteMode ? 'Hủy chọn xóa' : 'Chọn dự án để xóa'}
+                      onClick={() => {
+                        if (deleteMode) {
+                          exitDeleteMode();
+                        } else {
+                          setDeleteMode(true);
+                        }
+                      }}
+                      className={cn(
+                        'inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-calm active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dc2626] dark:focus-visible:ring-[#e5484d]',
+                        !deleteMode && projects.length === 0
+                          ? 'border-[#dc2626]/22 dark:border-[#e5484d]/25 bg-[#dc2626]/[0.06] dark:bg-[#e5484d]/[0.08] text-[#dc2626]/60 dark:text-[#f29598]/60 cursor-not-allowed'
+                          : deleteMode
+                          ? 'border-[#dc2626] dark:border-[#e5484d] bg-[#dc2626] dark:bg-[#e5484d] text-white cursor-pointer'
+                          : 'border-[#dc2626]/35 dark:border-[#e5484d]/40 bg-[#dc2626]/10 dark:bg-[#e5484d]/14 text-[#dc2626] dark:text-[#f29598] hover:border-[#dc2626]/60 dark:hover:border-[#e5484d]/65 hover:bg-[#dc2626]/18 dark:hover:bg-[#e5484d]/22 cursor-pointer'
+                      )}
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Clickable Filter Stat Tiles */}
             <StatFilterGrid
               stats={[
@@ -719,7 +915,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                 <button
                   type="button"
                   onClick={() => setPurgeOpen(true)}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-hairline bg-raised/50 px-3 py-2 text-xs text-ink-secondary transition-colors hover:border-[var(--accent-border)] hover:text-ink-primary cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-hairline bg-raised/50 px-3 py-2 text-xs text-ink-secondary transition-colors hover:border-[var(--accent-border)] hover:text-ink-primary cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <Trash2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
@@ -759,7 +955,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                 spellCheck={false}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm tên dự án hoặc mã dự án"
+                placeholder="Tìm tên dự án hoặc mã dự án…"
                 aria-label="Tìm kiếm dự án"
                 className={cn(
                   'input-field h-11 sm:h-10 w-full rounded-lg pl-9 text-sm',
@@ -771,7 +967,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary"
+                  className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                 >
                   <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>
@@ -788,31 +984,72 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="inline-flex h-11 sm:h-10 shrink-0 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white dark:text-[#0c0816] shadow-[0_4px_14px_rgba(92,70,210,0.34)] transition-[transform,opacity,box-shadow] duration-150 ease-calm hover:opacity-95 hover:shadow-[0_6px_18px_rgba(92,70,210,0.44)] active:scale-[0.97] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                className="inline-flex h-11 sm:h-10 shrink-0 w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white dark:text-[#0c0816] transition-[transform,opacity] duration-150 ease-calm hover:opacity-90 active:scale-[0.97] cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
-                <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 Tạo dự án
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-            <span className="inline-flex items-center gap-2">
-              <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-              <span>
-                Hiển thị <strong className="font-medium text-ink-primary tabular-nums">{filteredProjects.length}</strong> dự án
+          {isAdmin && deleteMode ? (
+            <div className="rounded-2xl border border-[#dc2626]/30 dark:border-[#e5484d]/35 bg-[#dc2626]/[0.07] dark:bg-[#e5484d]/[0.1] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-ink-primary min-w-0">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#dc2626]/15 dark:bg-[#e5484d]/20 text-[#b91c1c] dark:text-[#f29598]">
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                </span>
+                <span className="font-medium truncate">
+                  {selectedProjects.length > 0
+                    ? `Đã chọn ${selectedProjects.length} dự án`
+                    : 'Chạm vào dự án muốn xóa'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+                {filteredProjects.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllFiltered}
+                    className="inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-lg border border-hairline bg-card/80 px-3 text-xs font-medium text-ink-secondary hover:text-ink-primary hover:border-[var(--border-strong)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                  >
+                    <Check className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    {allFilteredSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
+                  </button>
+                )}
+                <Button variant="secondary" size="sm" className="h-9 sm:h-8" onClick={exitDeleteMode}>
+                  Hủy
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="h-9 sm:h-8"
+                  disabled={selectedProjects.length === 0}
+                  onClick={() => setDeleteModalOpen(true)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  Xóa ({selectedProjects.length})
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span className="inline-flex items-center gap-2">
+                <ArrowDownWideNarrow className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>
+                  Hiển thị <strong className="font-medium text-ink-primary tabular-nums">{filteredProjects.length}</strong> dự án
+                </span>
               </span>
-            </span>
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={clearAllFilters}
-                className="text-ink-secondary hover:text-ink-primary underline underline-offset-4"
-              >
-                Xóa bộ lọc
-              </button>
-            )}
-          </div>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="text-ink-secondary hover:text-ink-primary underline underline-offset-4 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                >
+                  Xóa bộ lọc
+                </button>
+              )}
+            </div>
+          )}
 
           {filteredProjects.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -822,6 +1059,9 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   project={project}
                   tasks={allTasks}
                   index={idx}
+                  selectable={isAdmin && deleteMode}
+                  selected={selectedProjectIds.includes(project.id)}
+                  onToggleSelect={toggleProjectSelection}
                   href={
                     mode === 'events'
                       ? `/events/${encodeURIComponent(project.code)}`
@@ -847,7 +1087,7 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
                   : hasFilters
                   ? 'Thử xóa từ khóa hoặc chọn khoảng ngày khác'
                   : isAdmin
-                  ? 'Tạo dự án mới bằng nút ở góc trên để bắt đầu giao task cho CLB'
+                  ? 'Bấm nút Tạo dự án phía trên để bắt đầu giao task cho CLB'
                   : 'Bạn sẽ thấy các dự án tại đây ngay khi được Admin phân công task'
               }
               action={
@@ -869,6 +1109,27 @@ export function ProjectsDashboard({ mode = 'dashboard' }: ProjectsDashboardProps
       {isAdmin && (
         <>
           <CreateProjectModal open={createOpen} onClose={() => setCreateOpen(false)} />
+          <ConfirmDeleteModal
+            open={deleteModalOpen && selectedProjects.length > 0}
+            onClose={() => setDeleteModalOpen(false)}
+            onConfirm={() => {
+              deleteProjects(selectedProjects.map((p) => p.id));
+              exitDeleteMode();
+            }}
+            entityLabel="dự án"
+            itemCount={selectedProjects.length}
+            itemName={
+              selectedProjects.length === 1
+                ? `${selectedProjects[0].code} — ${selectedProjects[0].name}`
+                : `${selectedProjects.length} dự án (${selectedProjects.map((p) => p.code).join(', ')})`
+            }
+            impactSummary={`Sẽ xóa kèm ${deleteWarning.totalTasksCount} task và ${selectedReportsCount} báo cáo liên quan.`}
+            activeWarningTitle={deleteWarning.hasActiveWarning ? deleteWarning.title : undefined}
+            activeWarningBody={deleteWarning.hasActiveWarning ? deleteWarning.body : undefined}
+            removableItems={activeSelectedProjectItems}
+            removableListTitle="Dự án đã giao / đang làm"
+            onRemoveItem={handleRemoveFromDeleteSelection}
+          />
           <ConfirmDeleteModal
             open={purgeOpen}
             onClose={() => setPurgeOpen(false)}

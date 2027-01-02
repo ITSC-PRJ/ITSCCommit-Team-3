@@ -131,6 +131,7 @@ export interface BotMessage {
   type: BotMessageType;
   createdAt: string;
   unread?: boolean;
+  readByUserIds?: string[];
   zaloEvent?: ZaloBotEventMeta;
 }
 

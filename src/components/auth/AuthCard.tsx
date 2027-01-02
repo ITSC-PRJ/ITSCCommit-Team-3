@@ -267,7 +267,7 @@ export function AuthCard({ initialMode }: AuthCardProps) {
     window.history.replaceState(null, '', next === 'login' ? '/login' : '/register');
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     const cleanId = loginIdentifier.trim();
@@ -285,6 +285,17 @@ export function AuthCard({ initialMode }: AuthCardProps) {
         setLoginError(res.error ?? 'Không thể đăng nhập');
         triggerMood('error');
         return;
+      }
+      // Đồng bộ phiên cookie thật (HttpOnly) ngay khi đăng nhập để vào /settings không phải đăng nhập lại
+      try {
+        await fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login: cleanId, password: loginPassword }),
+        });
+      } catch {
+        // Không chặn đăng nhập cục bộ nếu API tạm chưa kết nối
       }
       triggerMood('happy');
       router.push('/');

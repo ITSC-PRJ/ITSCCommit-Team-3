@@ -25,7 +25,9 @@ import {
   formatDateVN,
   generateProjectCode,
   generateZaloCode,
+  isMessageUnreadForUser,
   isTaskCompletedAndExpired,
+  summarizeActiveProjectsWarning,
   toDateKey,
   toVietnamDeadlineISO,
   uid,
@@ -90,6 +92,20 @@ const ZALO_PROJECT_SCENARIOS: ZaloProjectScenario[] = [
 ];
 
 const STORAGE_KEY = 'crowflow_itsc_state_v3';
+const MAX_MESSAGES = 100;
+
+function trimMessages(messages: BotMessage[]): BotMessage[] {
+  if (messages.length <= MAX_MESSAGES) return messages;
+  const pending = messages.filter((m) => m.zaloEvent?.confirmationStatus === 'pending');
+  const pendingIds = new Set(pending.map((m) => m.id));
+  const others = messages.filter((m) => !pendingIds.has(m.id));
+  const keepOthersCount = Math.max(0, MAX_MESSAGES - pending.length);
+  const keepSet = new Set([
+    ...pending.map((m) => m.id),
+    ...others.slice(0, keepOthersCount).map((m) => m.id),
+  ]);
+  return messages.filter((m) => keepSet.has(m.id));
+}
 
 const AVATAR_COLORS = [
   '#5B5BD6',
@@ -143,6 +159,7 @@ interface AppContextValue {
   }) => { ok: boolean; error?: string; project?: Project };
   updateProjectStatus: (projectId: string, status: ProjectStatus) => void;
   deleteProject: (projectId: string) => void;
+  deleteProjects: (projectIds: string[]) => void;
   createTask: (payload: {
     projectId: string;
     title: string;
@@ -262,6 +279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...parsed,
             users: normalizedUsers,
             tasks: normalizedTasks,
+            messages: Array.isArray(parsed.messages) ? trimMessages(parsed.messages) : [],
           });
           setHydrated(true);
           return;
@@ -524,6 +542,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setState((prev) => ({ ...prev, currentUserId: null }));
+    if (typeof fetch !== 'undefined') {
+      void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    }
     addToast({ title: 'Đã đăng xuất khỏi CrowFlow', variant: 'info' });
   }, [addToast]);
 
@@ -565,7 +586,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         projects: [project, ...prev.projects],
-        messages: [logMessage, ...prev.messages],
+        messages: trimMessages([logMessage, ...prev.messages]),
       }));
       addToast({
         title: 'Đã tạo dự án mới',
@@ -594,34 +615,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [state.projects, addToast]
   );
 
-  const deleteProject = useCallback(
-    (projectId: string) => {
-      const proj = state.projects.find((p) => p.id === projectId);
-      if (!proj) return;
+  const deleteProjects = useCallback(
+    (projectIds: string[]) => {
+      const idSet = new Set(projectIds);
+      if (idSet.size === 0) return;
+
+      const latest = stateRef.current;
+      const targets = latest.projects.filter((p) => idSet.has(p.id));
+      if (targets.length === 0) return;
+
+      const summary = summarizeActiveProjectsWarning(targets, latest.tasks);
+      const codes = targets.map((p) => p.code).join(', ');
+      const taskDetails: string[] = [];
+      if (summary.assignedTasksCount > 0) taskDetails.push(`${summary.assignedTasksCount} task Đã giao`);
+      if (summary.workingTasksCount > 0) taskDetails.push(`${summary.workingTasksCount} task Đang làm`);
+
+      const statusNote = summary.hasActiveWarning
+        ? ` Lưu ý: ${summary.inProgressCount > 0 ? `gồm ${summary.inProgressCount} dự án đang làm` : 'gồm dự án còn việc chưa hoàn thành'}${taskDetails.length > 0 ? ` (${taskDetails.join(', ')})` : ''}.`
+        : '';
+
       const logMessage: BotMessage = {
         id: uid('msg'),
-        projectCode: proj.code,
+        projectCode: targets.length === 1 ? targets[0].code : undefined,
         senderName: currentUser?.name ?? 'Admin',
         senderRoleLabel: 'Hệ thống',
-        content: `Đã xóa dự án ${proj.code} — "${proj.name}" cùng toàn bộ task và báo cáo liên quan.`,
+        content:
+          targets.length === 1
+            ? `Đã xóa dự án ${targets[0].code} — "${targets[0].name}" cùng toàn bộ task và báo cáo liên quan.${statusNote}`
+            : `Đã xóa ${targets.length} dự án (${codes}) cùng toàn bộ task và báo cáo liên quan.${statusNote}`,
         type: 'system',
         createdAt: new Date().toISOString(),
         unread: true,
       };
+
       setState((prev) => ({
         ...prev,
-        projects: prev.projects.filter((p) => p.id !== projectId),
-        tasks: prev.tasks.filter((t) => t.projectId !== projectId),
-        reports: prev.reports.filter((r) => r.projectId !== projectId),
-        messages: [logMessage, ...prev.messages],
+        projects: prev.projects.filter((p) => !idSet.has(p.id)),
+        tasks: prev.tasks.filter((t) => !idSet.has(t.projectId)),
+        reports: prev.reports.filter((r) => !idSet.has(r.projectId)),
+        messages: trimMessages([logMessage, ...prev.messages]),
       }));
-      addToast({
-        title: 'Đã xóa dự án',
-        description: `${proj.code} · ${proj.name}`,
-        variant: 'success',
-      });
+
+      if (summary.hasActiveWarning) {
+        addToast({
+          title:
+            targets.length === 1
+              ? 'Đã xóa dự án đang thực hiện'
+              : `Đã xóa ${targets.length} dự án (có dự án đang thực hiện)`,
+          description: `${codes}${taskDetails.length > 0 ? ` · ${taskDetails.join(', ')}` : ''}`,
+          variant: 'info',
+        });
+      } else {
+        addToast({
+          title: targets.length === 1 ? 'Đã xóa dự án' : `Đã xóa ${targets.length} dự án`,
+          description:
+            targets.length === 1 ? `${targets[0].code} · ${targets[0].name}` : codes,
+          variant: 'success',
+        });
+      }
     },
-    [state.projects, currentUser, addToast]
+    [currentUser, addToast]
+  );
+
+  const deleteProject = useCallback(
+    (projectId: string) => {
+      deleteProjects([projectId]);
+    },
+    [deleteProjects]
   );
 
   const createTask = useCallback(
@@ -666,7 +726,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         tasks: [task, ...prev.tasks],
-        messages: [logMessage, ...prev.messages],
+        messages: trimMessages([logMessage, ...prev.messages]),
       }));
       addToast({
         title: 'Đã tạo task mới',
@@ -699,7 +759,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           tasks: prev.tasks.map((t) => (t.id === taskId ? nextTask : t)),
-          messages: [msg, ...prev.messages],
+          messages: trimMessages([msg, ...prev.messages]),
         };
       });
       addToast({
@@ -754,7 +814,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         tasks: prev.tasks.filter((t) => t.id !== taskId),
         reports: prev.reports.filter((r) => r.taskId !== taskId),
-        messages: [logMessage, ...prev.messages],
+        messages: trimMessages([logMessage, ...prev.messages]),
       }));
       addToast({
         title: 'Đã xóa task',
@@ -787,7 +847,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       tasks: prev.tasks.filter((t) => !expiredIds.has(t.id)),
       reports: prev.reports.filter((r) => !expiredIds.has(r.taskId)),
-      messages: [logMessage, ...prev.messages],
+      messages: trimMessages([logMessage, ...prev.messages]),
     }));
 
     addToast({
@@ -883,7 +943,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   : r
               )
             : prev.reports,
-        messages: status !== task.status ? [logMsg, ...prev.messages] : prev.messages,
+        messages: status !== task.status ? trimMessages([logMsg, ...prev.messages]) : prev.messages,
       }));
       addToast({
         title:
@@ -965,7 +1025,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
         }),
         reports: [report, ...prev.reports],
-        messages: [logMsg, ...prev.messages],
+        messages: trimMessages([logMsg, ...prev.messages]),
       }));
       addToast({
         title: shouldMoveToReview
@@ -1059,7 +1119,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? { ...t, assigneeIds: t.assigneeIds.filter((id) => id !== userId) }
             : t
         ),
-        messages: [logMessage, ...prev.messages],
+        messages: trimMessages([logMessage, ...prev.messages]),
       }));
       addToast({
         title: 'Đã xóa thành viên khỏi CLB',
@@ -1209,7 +1269,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       lastSheetsSyncAt: nowISO,
-      messages: [syncMsg, ...prev.messages],
+      messages: trimMessages([syncMsg, ...prev.messages]),
     }));
     addToast({
       title: 'Đã đồng bộ dữ liệu sang Google Sheets (mô phỏng)',
@@ -1256,7 +1316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       setState((prev) => ({
         ...prev,
-        messages: [botMsg, userMsg, ...prev.messages],
+        messages: trimMessages([botMsg, userMsg, ...prev.messages]),
       }));
     },
     [state.projects, state.tasks, state.users, currentUser]
@@ -1332,7 +1392,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       setState((prev) => ({
         ...prev,
-        messages: [confirmMsg, ...prev.messages],
+        messages: trimMessages([confirmMsg, ...prev.messages]),
       }));
       setZaloSimStep(null);
       addToast({
@@ -1578,11 +1638,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markAllMessagesRead = useCallback(() => {
+    if (!currentUser) return;
+    const userId = currentUser.id;
+    const allowedCodes = isAdmin
+      ? null
+      : new Set(visibleProjects.map((p) => p.code.toUpperCase()));
+
     setState((prev) => ({
       ...prev,
-      messages: prev.messages.map((m) => (m.unread ? { ...m, unread: false } : m)),
+      messages: prev.messages.map((m) => {
+        if (!isMessageUnreadForUser(m, userId)) return m;
+        if (
+          allowedCodes &&
+          m.projectCode &&
+          !allowedCodes.has(m.projectCode.toUpperCase())
+        ) {
+          return m;
+        }
+        return {
+          ...m,
+          readByUserIds: [...(m.readByUserIds ?? []), userId],
+        };
+      }),
     }));
-  }, []);
+  }, [currentUser, isAdmin, visibleProjects]);
 
   const resetDemoData = useCallback(() => {
     const seed = createInitialSeed();
@@ -1623,6 +1702,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     createProject,
     updateProjectStatus,
     deleteProject,
+    deleteProjects,
     createTask,
     updateTaskWithDiff,
     deleteTask,
